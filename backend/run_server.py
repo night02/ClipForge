@@ -1,6 +1,19 @@
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
+
+# Ensure backend package is importable when frozen by PyInstaller
+if getattr(sys, "frozen", False):
+    base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    backend = base / "backend"
+    if backend.exists() and str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
+    # Also try root
+    if str(base) not in sys.path:
+        sys.path.insert(0, str(base))
+
 import uvicorn
 from app.core.config import settings
 

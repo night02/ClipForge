@@ -13,6 +13,7 @@ Pop-Location
 Write-Host '[2/4] Build ClipForgeServer.exe...'
 & $py -m PyInstaller --noconfirm --clean --onefile --name ClipForgeServer `
   --paths "$root/backend" `
+  --add-data "$root/backend;backend" `
   --add-data "$root/frontend/dist;frontend/dist" `
   --add-data "$root/VERSION;." `
   --hidden-import uvicorn.logging `
@@ -20,6 +21,7 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --hidden-import uvicorn.protocols.http.auto `
   --hidden-import uvicorn.protocols.websockets.auto `
   --hidden-import uvicorn.lifespan.on `
+  --collect-all app `
   backend/run_server.py
 
 Write-Host '[3/4] Build ClipForgeLauncher.exe...'

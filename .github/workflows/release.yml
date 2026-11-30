@@ -43,6 +43,7 @@ jobs:
           $root = Resolve-Path .
           pyinstaller --noconfirm --clean --onefile --name ClipForgeServer `
             --paths "$root/backend" `
+            --add-data "$root/backend;backend" `
             --add-data "$root/frontend/dist;frontend/dist" `
             --add-data "$root/VERSION;." `
             --hidden-import uvicorn.logging `
@@ -50,6 +51,7 @@ jobs:
             --hidden-import uvicorn.protocols.http.auto `
             --hidden-import uvicorn.protocols.websockets.auto `
             --hidden-import uvicorn.lifespan.on `
+            --collect-all app `
             backend/run_server.py
 
       - name: Build launcher exe
