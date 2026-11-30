@@ -16,6 +16,7 @@ export default function Clips() {
   const [busy, setBusy] = useState<number | null>(null)
   const [styleByClip, setStyleByClip] = useState<Record<number, string>>({})
   const [defaultStyle, setDefaultStyle] = useState('viral')
+  const [faceTracking, setFaceTracking] = useState<Record<number, boolean>>({})
 
   async function load() {
     try { setClips(await api.getClips()); setErr(null) }
@@ -27,7 +28,8 @@ export default function Clips() {
     setBusy(id)
     try {
       const style = styleByClip[id] || defaultStyle
-      await api.renderClip(id, { subtitle_style: style, resolution: '1080p' })
+      const ft = faceTracking[id] || false
+      await api.renderClip(id, { subtitle_style: style, resolution: '1080p', enable_face_tracking: ft })
       await load()
     }
     catch (e: any) { setErr(e.message) }
@@ -85,6 +87,15 @@ export default function Clips() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={faceTracking[c.id] || false}
+                    onChange={e => setFaceTracking({ ...faceTracking, [c.id]: e.target.checked })}
+                    className="rounded border-border/80 bg-[#0B1222] text-accent focus:ring-accent/40"
+                  />
+                  Enquadramento inteligente (rostos)
+                </label>
                 <Select
                   value={styleByClip[c.id] || defaultStyle}
                   onChange={e => setStyleByClip({ ...styleByClip, [c.id]: e.target.value })}

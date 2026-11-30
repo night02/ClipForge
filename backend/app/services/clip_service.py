@@ -13,6 +13,7 @@ from app.models.transcript import Transcript
 from app.models.video import VideoAsset
 from app.services.storage_service import ensure_within
 from app.services.subtitle_service import generate_ass_for_clip, STYLES
+from app.services.face_tracking_service import analyze_video_faces, compute_smart_crop_filter
 
 
 class ClipRenderError(RuntimeError):
@@ -25,7 +26,7 @@ def _run(cmd: list[str], timeout: int = 600) -> None:
         raise ClipRenderError((p.stderr or p.stdout or "ffmpeg failed")[-2000:])
 
 
-def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: str = "1080p", subtitle_style: str = "classic") -> Clip:
+def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: str = "1080p", subtitle_style: str = "classic", enable_face_tracking: bool = False) -> Clip:
     video = db.get(VideoAsset, clip.video_id) if clip.video_id else None
     if not video:
         raise ClipRenderError("Vídeo do corte não encontrado.")
@@ -49,11 +50,23 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         scale = 720 / min(target_w, target_h) if min(target_w, target_h) > 0 else 1
         target_w, target_h = int(target_w * scale) // 2 * 2, int(target_h * scale) // 2 * 2
 
-    # Build video filter: scale+crop to aspect (center crop fallback; smart tracking later)
-    vf = (
-        f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-        f"crop={target_w}:{target_h},setsar=1"
-    )
+    # Build video filter: smart crop based on face tracking or center crop fallback
+    if enable_face_tracking and aspect in ("9:16", "4:5", "1:1"):
+        try:
+            analysis = analyze_video_faces(str(src), start_sec=clip.start_sec, end_sec=clip.end_sec)
+            vf = compute_smart_crop_filter(analysis, target_w, target_h)
+        except Exception as e:
+            import logging
+            logging.getLogger("clipforge").warning("Face tracking failed, using center crop: %s", e)
+            vf = (
+                f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h},setsar=1"
+            )
+    else:
+        vf = (
+            f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+            f"crop={target_w}:{target_h},setsar=1"
+        )
 
     # Generate ASS subtitle file and burn in if transcript exists and style is valid
     ass_path = None

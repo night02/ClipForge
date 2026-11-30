@@ -37,6 +37,7 @@ export const api = {
   cancelJob: (id: number) => request<any>(`/api/jobs/${id}/cancel`, { method: 'POST' }),
   getClips: (projectId?: number) => request<any[]>(`/api/clips${projectId ? `?project_id=${projectId}` : ''}`),
   renderClip: (id: number, payload?: any) => request<any>(`/api/clips/${id}/render`, { method: 'POST', body: JSON.stringify(payload || {}) }),
+  analyzeClipFaces: (id: number) => request<any>(`/api/clips/${id}/face-analysis`),
   getSubtitleStyles: () => request<any>('/api/subtitles/styles'),
   getClipSubtitles: (id: number, style: string = 'classic') => request<string>(`/api/clips/${id}/subtitles?style=${encodeURIComponent(style)}`),
   getAISettings: () => request<any>('/api/settings/ai'),
