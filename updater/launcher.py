@@ -15,15 +15,21 @@ REPO = "night02/ClipForge"
 ASSET_NAME = "ClipForge-win64.zip"
 APP_DIR_NAME = "ClipForge"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
+FFMPEG_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 
 
 def base_dir() -> Path:
-    # When frozen by PyInstaller, store app data next to exe or in LOCALAPPDATA
     local = os.environ.get("LOCALAPPDATA")
     if local:
         p = Path(local) / APP_DIR_NAME
     else:
         p = Path.home() / f".{APP_DIR_NAME.lower()}"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def deps_dir() -> Path:
+    p = base_dir() / "deps"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -52,10 +58,26 @@ def http_get_json(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def download_file(url: str, dest: Path) -> None:
+def download_file(url: str, dest: Path, label: str = "download") -> None:
     req = Request(url, headers={"User-Agent": "ClipForge-Updater"})
-    with urlopen(req, timeout=120) as resp, dest.open("wb") as f:
-        shutil.copyfileobj(resp, f)
+    with urlopen(req, timeout=300) as resp, dest.open("wb") as f:
+        total = resp.headers.get("Content-Length")
+        total = int(total) if total and total.isdigit() else None
+        read = 0
+        last_pct = -1
+        while True:
+            chunk = resp.read(1024 * 1024)
+            if not chunk:
+                break
+            f.write(chunk)
+            read += len(chunk)
+            if total:
+                pct = int(read * 100 / total)
+                if pct >= last_pct + 10:
+                    print(f"[updater] {label}: {pct}% ({read // (1024*1024)}MB/{total // (1024*1024)}MB)")
+                    last_pct = pct
+        if total and last_pct < 100:
+            print(f"[updater] {label}: 100%")
 
 
 def find_asset(release: dict) -> dict | None:
@@ -76,7 +98,6 @@ def install_release(zip_path: Path, version: str) -> Path:
     with zipfile.ZipFile(zip_path, "r") as z:
         z.extractall(staging)
 
-    # zip may contain a single top-level folder
     entries = list(staging.iterdir())
     src = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
 
@@ -88,7 +109,6 @@ def install_release(zip_path: Path, version: str) -> Path:
         src.rename(app_root)
     except Exception:
         shutil.copytree(src, app_root, dirs_exist_ok=True)
-    # cleanup staging remnants
     if staging.exists():
         shutil.rmtree(staging, ignore_errors=True)
     write_installed_version(version)
@@ -124,7 +144,7 @@ def ensure_updated() -> tuple[Path | None, str]:
     print(f"[updater] Atualizando {installed or 'nenhuma'} -> {tag} ...")
     tmp = Path(tempfile.gettempdir()) / f"clipforge-{tag}-{int(time.time())}.zip"
     try:
-        download_file(asset["browser_download_url"], tmp)
+        download_file(asset["browser_download_url"], tmp, label=f"ClipForge {tag}")
         app_root = install_release(tmp, tag)
         print(f"[updater] Atualizado para {tag}")
         return app_root, tag
@@ -139,10 +159,80 @@ def ensure_updated() -> tuple[Path | None, str]:
             pass
 
 
+def _find_ffmpeg_bin(root: Path) -> Path | None:
+    for name in ("ffmpeg.exe", "ffmpeg"):
+        for p in root.rglob(name):
+            if p.is_file():
+                b = p.parent
+                probe = b / ("ffprobe.exe" if os.name == "nt" else "ffprobe")
+                if probe.exists():
+                    return b
+    return None
+
+
+def ensure_ffmpeg() -> str | None:
+    """Ensure ffmpeg/ffprobe available; install to LOCALAPPDATA deps if missing. Returns bin dir added."""
+    if shutil.which("ffmpeg") and shutil.which("ffprobe"):
+        print("[deps] FFmpeg encontrado no PATH.")
+        return None
+
+    ff_dir = deps_dir() / "ffmpeg"
+    existing_bin = _find_ffmpeg_bin(ff_dir) if ff_dir.exists() else None
+    if existing_bin:
+        os.environ["PATH"] = str(existing_bin) + os.pathsep + os.environ.get("PATH", "")
+        print(f"[deps] FFmpeg encontrado em {existing_bin}")
+        return str(existing_bin)
+
+    if os.name != "nt":
+        print("[deps] FFmpeg não encontrado. Instale ffmpeg/ffprobe pelo gerenciador de pacotes do sistema.")
+        return None
+
+    print("[deps] FFmpeg não encontrado. Baixando instalação automática (essentials)...")
+    tmp = Path(tempfile.gettempdir()) / f"ffmpeg-essentials-{int(time.time())}.zip"
+    staging = deps_dir() / "ffmpeg_staging"
+    try:
+        download_file(FFMPEG_URL, tmp, label="FFmpeg")
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(tmp, "r") as z:
+            z.extractall(staging)
+        bin_dir = _find_ffmpeg_bin(staging)
+        if not bin_dir:
+            raise RuntimeError("ffmpeg.exe não encontrado no pacote baixado")
+        # move extracted tree into deps/ffmpeg
+        if ff_dir.exists():
+            shutil.rmtree(ff_dir, ignore_errors=True)
+        # Prefer moving the top-level extracted folder
+        top = list(staging.iterdir())
+        src = top[0] if len(top) == 1 and top[0].is_dir() else staging
+        shutil.move(str(src), str(ff_dir))
+        bin_dir = _find_ffmpeg_bin(ff_dir)
+        if not bin_dir:
+            raise RuntimeError("Falha ao localizar bin do FFmpeg após instalação")
+        os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
+        print(f"[deps] FFmpeg instalado em {bin_dir}")
+        return str(bin_dir)
+    except Exception as e:
+        print(f"[deps] Falha ao instalar FFmpeg automaticamente: {e}")
+        print("[deps] Instale manualmente: https://www.gyan.dev/ffmpeg/builds/ e adicione ao PATH.")
+        return None
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
+        try:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+        except Exception:
+            pass
+
+
 def run_app(app_root: Path) -> int:
-    # Prefer packaged exe, then iniciar.bat, then python backend
     exe = app_root / "ClipForgeServer.exe"
     bat = app_root / "iniciar.bat"
+    env = os.environ.copy()  # includes PATH possibly updated by ensure_ffmpeg
     if exe.exists():
         cmd = [str(exe)]
         cwd = str(app_root)
@@ -150,24 +240,24 @@ def run_app(app_root: Path) -> int:
         cmd = ["cmd.exe", "/c", str(bat)]
         cwd = str(app_root)
     else:
-        # Dev fallback: run uvicorn from source layout
         py = app_root / ".venv" / "Scripts" / "python.exe"
         if not py.exists():
             py = Path(sys.executable)
+        env["PYTHONPATH"] = str(app_root / "backend")
         cmd = [str(py), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8765"]
         cwd = str(app_root / "backend") if (app_root / "backend").exists() else str(app_root)
-        env = os.environ.copy()
-        env["PYTHONPATH"] = str(app_root / "backend")
-        print("[updater] Iniciando servidor...")
-        return subprocess.call(cmd, cwd=cwd, env=env)
 
     print(f"[updater] Iniciando: {' '.join(cmd)}")
-    return subprocess.call(cmd, cwd=cwd)
+    return subprocess.call(cmd, cwd=cwd, env=env)
 
 
 def main() -> int:
     print("ClipForge Launcher - auto update")
-    app_root, ver = ensure_updated()
+    try:
+        ensure_ffmpeg()
+    except Exception as e:
+        print(f"[deps] Aviso: verificação de dependências falhou: {e}")
+    app_root, _ver = ensure_updated()
     if not app_root or not app_root.exists():
         print("[updater] Nenhuma instalação encontrada e não foi possível baixar release.")
         print(f"Verifique releases em https://github.com/{REPO}/releases")
