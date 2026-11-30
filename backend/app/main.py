@@ -16,10 +16,34 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger("clipforge")
 
 
+def _run_migrations(engine):
+    """Add missing columns to existing tables (simple migration for SQLite)."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    # jobs table: add batch_id if missing
+    if "jobs" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("jobs")]
+        if "batch_id" not in columns:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE jobs ADD COLUMN batch_id INTEGER REFERENCES batches(id)"))
+                conn.commit()
+    # videos table: add thumbnail_path if missing
+    if "videos" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("videos")]
+        if "thumbnail_path" not in columns:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE videos ADD COLUMN thumbnail_path TEXT"))
+                conn.commit()
+    # live_sessions table might not exist yet (created by create_all)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings.ensure_dirs()
     Base.metadata.create_all(bind=engine)
+    # Simple migration: add missing columns to existing tables
+    _run_migrations(engine)
     # Recover interrupted batches on startup
     try:
         from app.tasks.batch_runner import recover_batches_on_startup
