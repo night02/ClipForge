@@ -4,3 +4,4 @@ from .job import Job  # noqa: F401
 from .clip import Clip  # noqa: F401
 from .transcript import Transcript, TranscriptSegment  # noqa: F401
 from .setting import Setting  # noqa: F401
+from .social_account import SocialAccount  # noqa: F401

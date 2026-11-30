@@ -43,4 +43,9 @@ export const api = {
   getAISettings: () => request<any>('/api/settings/ai'),
   saveAISettings: (payload: any) => request<any>('/api/settings/ai', { method: 'PUT', body: JSON.stringify(payload) }),
   testAISettings: () => request<any>('/api/settings/ai/test', { method: 'POST' }),
+  getSocialPlatforms: () => request<any>('/api/social/platforms'),
+  getSocialAccounts: (platform?: string) => request<any[]>(`/api/social/accounts${platform ? `?platform=${platform}` : ''}`),
+  createSocialAccount: (payload: any) => request<any>('/api/social/accounts', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteSocialAccount: (id: number) => request<any>(`/api/social/accounts/${id}`, { method: 'DELETE' }),
+  testSocialAccount: (id: number) => request<any>(`/api/social/accounts/${id}/test`, { method: 'POST' }),
 }

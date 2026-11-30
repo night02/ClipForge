@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import routes_ai, routes_clips, routes_face, routes_health, routes_jobs, routes_media, routes_projects, routes_settings, routes_subtitles, routes_transcripts, routes_videos
+from app.api import routes_ai, routes_clips, routes_face, routes_health, routes_jobs, routes_media, routes_projects, routes_settings, routes_social, routes_subtitles, routes_transcripts, routes_videos
 from app.core.config import settings
 from app.db.session import Base, engine
 
@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
 
     app.include_router(routes_health.router, prefix="/api", tags=["health"])
     app.include_router(routes_settings.router, prefix="/api", tags=["settings"])
+    app.include_router(routes_social.router, prefix="/api", tags=["social"])
     app.include_router(routes_ai.router, prefix="/api", tags=["ai"])
     app.include_router(routes_projects.router, prefix="/api", tags=["projects"])
     app.include_router(routes_videos.router, prefix="/api", tags=["videos"])
