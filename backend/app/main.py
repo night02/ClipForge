@@ -18,24 +18,32 @@ logger = logging.getLogger("clipforge")
 
 def _run_migrations(engine):
     """Add missing columns to existing tables (simple migration for SQLite)."""
-    from sqlalchemy import inspect, text
+    from sqlalchemy import text
 
-    inspector = inspect(engine)
-    # jobs table: add batch_id if missing
-    if "jobs" in inspector.get_table_names():
-        columns = [c["name"] for c in inspector.get_columns("jobs")]
-        if "batch_id" not in columns:
-            with engine.connect() as conn:
-                conn.execute(text("ALTER TABLE jobs ADD COLUMN batch_id INTEGER REFERENCES batches(id)"))
+    # Use raw SQL to check and add columns (more reliable than inspector caching)
+    with engine.connect() as conn:
+        # jobs table: add batch_id if missing
+        try:
+            result = conn.execute(text("PRAGMA table_info(jobs)"))
+            columns = [row[1] for row in result.fetchall()]
+            if "batch_id" not in columns:
+                conn.execute(text("ALTER TABLE jobs ADD COLUMN batch_id INTEGER"))
                 conn.commit()
-    # videos table: add thumbnail_path if missing
-    if "videos" in inspector.get_table_names():
-        columns = [c["name"] for c in inspector.get_columns("videos")]
-        if "thumbnail_path" not in columns:
-            with engine.connect() as conn:
+        except Exception as e:
+            # Table might not exist yet
+            pass
+
+        # videos table: add thumbnail_path if missing
+        try:
+            result = conn.execute(text("PRAGMA table_info(videos)"))
+            columns = [row[1] for row in result.fetchall()]
+            if "thumbnail_path" not in columns:
                 conn.execute(text("ALTER TABLE videos ADD COLUMN thumbnail_path TEXT"))
                 conn.commit()
-    # live_sessions table might not exist yet (created by create_all)
+        except Exception:
+            pass
+
+        # live_sessions table might not exist yet (created by create_all)
 
 
 @asynccontextmanager
