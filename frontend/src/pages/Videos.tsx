@@ -68,8 +68,11 @@ export default function Videos() {
                   <div className="text-xs text-gray-400">
                     <div className="text-gray-300 mb-1">Vídeos</div>
                     {pVideos.length === 0 ? <div>Nenhum vídeo.</div> : pVideos.map(v => (
-                      <div key={v.id} className="flex items-center justify-between gap-2">
-                        <span className="truncate">#{v.id} • {v.original_filename} • {v.duration_sec ? `${v.duration_sec.toFixed(1)}s` : '-'} • {v.status}</span>
+                      <div key={v.id} className="flex items-center gap-2">
+                        {v.thumbnail_path && <img src={`/api/media/file?path=${encodeURIComponent(v.thumbnail_path)}`} alt="" className="w-16 h-10 rounded object-cover bg-white/5" />}
+                        <div className="flex-1 min-w-0">
+                          <div className="truncate text-gray-300">#{v.id} • {v.original_filename} • {v.duration_sec ? `${v.duration_sec.toFixed(1)}s` : '-'} • {v.status}</div>
+                        </div>
                         {v.status === 'ready' && (
                           <button onClick={async () => { try { await api.diarizeTranscript(v.id); setError(null) } catch (e: any) { setError(e.message) } }} className="text-xs text-blue-300 hover:text-blue-200 shrink-0">Diarizar</button>
                         )}

@@ -14,6 +14,7 @@ from app.models.video import VideoAsset
 from app.services.storage_service import ensure_within
 from app.services.subtitle_service import generate_ass_for_clip, STYLES
 from app.services.face_tracking_service import analyze_video_faces, compute_smart_crop_filter
+from app.services.thumbnail_service import generate_thumbnail_for_clip
 
 
 class ClipRenderError(RuntimeError):
@@ -105,6 +106,14 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         except Exception:
             pass
 
+    # Generate thumbnail
+    try:
+        thumb = generate_thumbnail_for_clip(str(src), clip.id, clip.start_sec, clip.end_sec)
+        if thumb:
+            clip.thumbnail_path = thumb
+    except Exception:
+        pass
+
     clip.output_path = str(out_path)
     clip.status = "ready"
     clip.aspect = aspect
@@ -115,6 +124,9 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
 
 
 def create_clips_from_suggestions(db: Session, *, project_id: int, video_id: int, suggestions: list[dict[str, Any]], aspect: str) -> list[Clip]:
+    video = db.get(VideoAsset, video_id) if video_id else None
+    src_path = video.stored_path if video else None
+
     clips: list[Clip] = []
     for s in suggestions:
         clip = Clip(
@@ -136,4 +148,13 @@ def create_clips_from_suggestions(db: Session, *, project_id: int, video_id: int
     db.commit()
     for c in clips:
         db.refresh(c)
+        # Generate thumbnail for each clip
+        if src_path:
+            try:
+                thumb = generate_thumbnail_for_clip(src_path, c.id, c.start_sec, c.end_sec)
+                if thumb:
+                    c.thumbnail_path = thumb
+                    db.commit()
+            except Exception:
+                pass
     return clips

@@ -76,11 +76,14 @@ export default function Clips() {
           {clips.map(c => (
             <div key={c.id} className="p-4 rounded-xl border border-border/60 bg-white/[0.02] flex flex-col gap-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  {c.thumbnail_path && <img src={`/api/media/file?path=${encodeURIComponent(c.thumbnail_path)}`} alt="" className="w-20 h-12 rounded object-cover bg-white/5 shrink-0" />}
+                  <div className="min-w-0">
                   <div className="font-medium text-white truncate">{c.title} <span className="text-gray-500 text-xs">#{c.id}</span></div>
                   <div className="text-xs text-gray-400 mt-0.5">{c.start_sec?.toFixed?.(2)}s - {c.end_sec?.toFixed?.(2)}s • score {c.score ?? '-'} • {c.aspect}</div>
                   {c.rationale && <div className="text-xs text-gray-500 mt-1 line-clamp-2">{c.rationale}</div>}
                   {c.output_path && <div className="text-xs text-emerald-300/80 mt-1 break-all">{c.output_path}</div>}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Badge tone={c.status === 'ready' ? 'ok' : c.status === 'failed' ? 'err' : 'default'}>{c.status}</Badge>

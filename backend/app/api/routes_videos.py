@@ -12,6 +12,7 @@ from app.models.project import Project
 from app.models.video import VideoAsset
 from app.services.ffmpeg_service import FFmpegError, extract_media_info
 from app.services.storage_service import unique_path
+from app.services.thumbnail_service import generate_thumbnail_for_video
 
 router = APIRouter()
 
@@ -30,6 +31,7 @@ def list_videos(project_id: int | None = None, db: Session = Depends(get_db)):
             "project_id": v.project_id,
             "original_filename": v.original_filename,
             "stored_path": v.stored_path,
+            "thumbnail_path": v.thumbnail_path,
             "size_bytes": v.size_bytes,
             "duration_sec": v.duration_sec,
             "width": v.width,
@@ -107,11 +109,19 @@ async def upload_video(
     db.commit()
     db.refresh(video)
 
+    # Generate thumbnail
+    thumb = generate_thumbnail_for_video(str(dest), video.id, time_sec=min(1.0, (info.get("duration_sec") or 2) / 2))
+    if thumb:
+        video.thumbnail_path = thumb
+        db.commit()
+        db.refresh(video)
+
     return {
         "id": video.id,
         "project_id": video.project_id,
         "original_filename": video.original_filename,
         "stored_path": video.stored_path,
+        "thumbnail_path": video.thumbnail_path,
         "size_bytes": video.size_bytes,
         "duration_sec": video.duration_sec,
         "width": video.width,
