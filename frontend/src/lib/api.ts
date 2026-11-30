@@ -50,4 +50,12 @@ export const api = {
   createSocialAccount: (payload: any) => request<any>('/api/social/accounts', { method: 'POST', body: JSON.stringify(payload) }),
   deleteSocialAccount: (id: number) => request<any>(`/api/social/accounts/${id}`, { method: 'DELETE' }),
   testSocialAccount: (id: number) => request<any>(`/api/social/accounts/${id}/test`, { method: 'POST' }),
+  createBatch: (payload: any) => request<any>('/api/batches', { method: 'POST', body: JSON.stringify(payload) }),
+  getBatches: () => request<any[]>('/api/batches'),
+  getBatch: (id: number) => request<any>(`/api/batches/${id}`),
+  pauseBatch: (id: number) => request<any>(`/api/batches/${id}/pause`, { method: 'POST' }),
+  resumeBatch: (id: number) => request<any>(`/api/batches/${id}/resume`, { method: 'POST' }),
+  cancelBatch: (id: number) => request<any>(`/api/batches/${id}/cancel`, { method: 'POST' }),
+  cancelJobCooperative: (id: number) => request<any>(`/api/jobs/${id}/cancel-cooperative`, { method: 'POST' }),
+  getSystemResources: () => request<any>('/api/system/resources'),
 }

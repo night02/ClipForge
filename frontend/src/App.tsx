@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard'
 import NewProject from './pages/NewProject'
 import Videos from './pages/Videos'
 import SettingsPage from './pages/SettingsPage'
+import BatchProcessing from './pages/BatchProcessing'
 import Clips from './pages/Clips'
 import SocialAccounts from './pages/SocialAccounts'
 import SimplePage from './pages/SimplePage'
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/new" element={<NewProject />} />
         <Route path="/videos" element={<Videos />} />
         <Route path="/clips" element={<Clips />} />
+        <Route path="/batch" element={<BatchProcessing />} />
         <Route path="/editor" element={<SimplePage title="Editor" subtitle="Ajuste fino dos clipes" body="Editor visual com timeline/player será implementado após o pipeline de corte automático estar funcional." />} />
         <Route path="/lives" element={<SimplePage title="Lives" subtitle="Captura e cortes em transmissões" body="Módulo de lives será implementado como subsistema independente (buffer circular + gravação + análise assíncrona)." />} />
         <Route path="/publish" element={<SocialAccounts />} />

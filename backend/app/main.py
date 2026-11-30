@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import routes_ai, routes_clips, routes_face, routes_health, routes_import, routes_jobs, routes_media, routes_projects, routes_settings, routes_social, routes_subtitles, routes_transcripts, routes_videos
+from app.api import routes_ai, routes_batch, routes_clips, routes_face, routes_health, routes_import, routes_jobs, routes_media, routes_projects, routes_settings, routes_social, routes_subtitles, routes_transcripts, routes_videos
 from app.core.config import settings
 from app.db.session import Base, engine
 
@@ -20,6 +20,15 @@ logger = logging.getLogger("clipforge")
 async def lifespan(_app: FastAPI):
     settings.ensure_dirs()
     Base.metadata.create_all(bind=engine)
+    # Recover interrupted batches on startup
+    try:
+        from app.tasks.batch_runner import recover_batches_on_startup
+
+        recovered = recover_batches_on_startup()
+        if recovered:
+            logger.info("Recovered %d interrupted batch items", recovered)
+    except Exception as e:
+        logger.warning("Batch recovery failed: %s", e)
     logger.info("%s starting on %s:%s", settings.app_name, settings.host, settings.port)
     logger.info("Storage: %s", settings.resolved_storage_dir)
     yield
@@ -37,6 +46,7 @@ def create_app() -> FastAPI:
 
     app.include_router(routes_health.router, prefix="/api", tags=["health"])
     app.include_router(routes_import.router, prefix="/api", tags=["import"])
+    app.include_router(routes_batch.router, prefix="/api", tags=["batch"])
     app.include_router(routes_settings.router, prefix="/api", tags=["settings"])
     app.include_router(routes_social.router, prefix="/api", tags=["social"])
     app.include_router(routes_ai.router, prefix="/api", tags=["ai"])

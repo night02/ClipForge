@@ -8,6 +8,7 @@ const nav = [
   { to: '/new', label: 'Novo projeto', icon: PlusSquare },
   { to: '/videos', label: 'Meus vídeos', icon: Video },
   { to: '/clips', label: 'Cortes gerados', icon: Scissors },
+  { to: '/batch', label: 'Processamento em lote', icon: Activity },
   { to: '/editor', label: 'Editor', icon: Film },
   { to: '/lives', label: 'Lives', icon: Radio },
   { to: '/publish', label: 'Publicações', icon: Share2 },

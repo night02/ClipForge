@@ -14,6 +14,7 @@ class Job(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True, nullable=True)
     video_id: Mapped[int | None] = mapped_column(ForeignKey("videos.id", ondelete="SET NULL"), index=True, nullable=True)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("batches.id", ondelete="SET NULL"), index=True, nullable=True)
     type: Mapped[str] = mapped_column(String(50), index=True)  # import, transcribe, analyze, render_clip, batch
     status: Mapped[str] = mapped_column(String(30), default="queued", index=True)  # queued,running,completed,failed,canceled,paused
     progress: Mapped[float] = mapped_column(Float, default=0.0)
