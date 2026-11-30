@@ -11,6 +11,10 @@ from typing import Any
 
 from app.core.config import settings
 
+# Concurrency control
+MAX_CONCURRENT_CAPTURES = 2
+_capture_semaphore = threading.Semaphore(MAX_CONCURRENT_CAPTURES)
+
 
 class LiveCaptureError(RuntimeError):
     pass
@@ -21,8 +25,23 @@ _active_captures: dict[int, subprocess.Popen] = {}
 _capture_lock = threading.Lock()
 
 
+def get_active_capture_count() -> int:
+    with _capture_lock:
+        return sum(1 for p in _active_captures.values() if p.poll() is None)
+
+
+def can_start_capture() -> bool:
+    return get_active_capture_count() < MAX_CONCURRENT_CAPTURES
+
+
 def start_capture(session_id: int, source_url: str, output_dir: Path, *, segment_duration: int = 30) -> subprocess.Popen:
     """Start FFmpeg capture of a live stream. Returns the process."""
+    if not can_start_capture():
+        raise LiveCaptureError(
+            f"Limite de capturas simultâneas atingido ({MAX_CONCURRENT_CAPTURES}). "
+            "Pare uma captura antes de iniciar outra."
+        )
+
     output_dir.mkdir(parents=True, exist_ok=True)
     segment_pattern = str(output_dir / "segment_%04d.ts")
 
@@ -96,6 +115,41 @@ def get_capture_pid(session_id: int) -> int | None:
     return proc.pid
 
 
+def get_capture_stats(session_id: int) -> dict[str, Any]:
+    """Get resource usage stats for a capture process."""
+    with _capture_lock:
+        proc = _active_captures.get(session_id)
+    if proc is None or proc.poll() is not None:
+        return {"active": False, "pid": None, "cpu_percent": None, "memory_mb": None}
+
+    try:
+        import psutil
+        p = psutil.Process(proc.pid)
+        return {
+            "active": True,
+            "pid": proc.pid,
+            "cpu_percent": round(p.cpu_percent(interval=0.1), 1),
+            "memory_mb": round(p.memory_info().rss / (1024 * 1024), 1),
+            "status": p.status(),
+        }
+    except Exception:
+        return {"active": True, "pid": proc.pid, "cpu_percent": None, "memory_mb": None}
+
+
+def get_all_capture_stats() -> dict[str, Any]:
+    """Get stats for all active captures."""
+    with _capture_lock:
+        session_ids = list(_active_captures.keys())
+    stats = {}
+    for sid in session_ids:
+        stats[sid] = get_capture_stats(sid)
+    return {
+        "active_count": len(session_ids),
+        "max_concurrent": MAX_CONCURRENT_CAPTURES,
+        "sessions": stats,
+    }
+
+
 def list_segments(output_dir: Path) -> list[Path]:
     """List captured segment files sorted by creation time."""
     if not output_dir.exists():
@@ -126,7 +180,6 @@ def merge_segments(output_dir: Path, output_path: Path) -> Path | None:
     if not segments:
         return None
 
-    # Create concat list
     concat_file = output_dir / "concat_list.txt"
     with concat_file.open("w", encoding="utf-8") as f:
         for seg in segments:

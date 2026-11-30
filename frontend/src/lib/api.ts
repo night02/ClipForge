@@ -72,4 +72,6 @@ export const api = {
   deleteLiveSession: (id: number) => request<any>(`/api/live/${id}`, { method: 'DELETE' }),
   getLiveSegments: (id: number) => request<any>(`/api/live/${id}/segments`),
   exportLiveClip: (id: number, start: number, end: number) => request<any>(`/api/live/${id}/export-clip`, { method: 'POST', body: JSON.stringify({ start_sec: start, end_sec: end }) }),
+  getLiveCaptureStats: () => request<any>('/api/live/capture-stats'),
+  getActiveLiveSessions: () => request<any[]>('/api/live/active'),
 }

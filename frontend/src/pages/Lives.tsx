@@ -4,6 +4,8 @@ import { Badge, Button, Card, CardHeader, Input, Select } from '../components/ui
 
 export default function Lives() {
   const [sessions, setSessions] = useState<any[]>([])
+  const [activeSessions, setActiveSessions] = useState<any[]>([])
+  const [captureStats, setCaptureStats] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -13,8 +15,13 @@ export default function Lives() {
   const [exportEnd, setExportEnd] = useState(60)
 
   async function load() {
-    try { setSessions(await api.getLiveSessions()); setErr(null) }
-    catch (e: any) { setErr(e.message) }
+    try {
+      const [s, a, c] = await Promise.all([api.getLiveSessions(), api.getActiveLiveSessions(), api.getLiveCaptureStats()])
+      setSessions(s)
+      setActiveSessions(a)
+      setCaptureStats(c)
+      setErr(null)
+    } catch (e: any) { setErr(e.message) }
   }
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t) }, [])
 
@@ -105,6 +112,42 @@ export default function Lives() {
           </form>
         )}
       </Card>
+
+      {/* Multi-live dashboard */}
+      {activeSessions.length > 0 && (
+        <Card>
+          <CardHeader title="Capturas ativas (Multi-Live)" subtitle={`${activeSessions.length}/${captureStats?.max_concurrent || 2} streams simultâneos`} />
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {activeSessions.map(s => {
+              const stats = captureStats?.sessions?.[s.id]
+              return (
+                <div key={s.id} className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-white font-medium truncate">{s.name}</span>
+                    <Badge tone="warn">REC</Badge>
+                  </div>
+                  <div className="text-xs text-gray-400">{s.platform} • {Math.round(s.duration_sec || 0)}s</div>
+                  <div className="text-xs text-gray-400">{s.moments?.length || 0} momentos • {s.suggested_clips?.length || 0} clipes</div>
+                  {stats && (
+                    <div className="text-xs text-gray-500">
+                      CPU: {stats.cpu_percent ?? '-'}% • RAM: {stats.memory_mb ?? '-'}MB
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <Button variant="ghost" onClick={() => stopSession(s.id)} className="text-xs text-red-300">Parar</Button>
+                    <Button variant="ghost" onClick={() => selectSession(s)} className="text-xs">Detalhes</Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          {captureStats && activeSessions.length >= (captureStats.max_concurrent || 2) && (
+            <div className="px-4 pb-4 text-xs text-amber-300/80">
+              Limite de capturas simultâneas atingido. Pare uma captura para iniciar outra.
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* Sessions list */}

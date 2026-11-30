@@ -194,6 +194,26 @@ def get_live_platforms():
     }
 
 
+@router.get("/live/capture-stats")
+def get_capture_stats():
+    """Get resource usage stats for all active captures."""
+    return live_capture_service.get_all_capture_stats()
+
+
+@router.get("/live/active")
+def get_active_sessions(db: Session = Depends(get_db)):
+    """Get all currently recording sessions with their stats."""
+    sessions = db.query(LiveSession).filter(LiveSession.status == "recording").all()
+    result = []
+    for s in sessions:
+        stats = live_capture_service.get_capture_stats(s.id)
+        result.append({
+            **_to_out(s),
+            "capture_stats": stats,
+        })
+    return result
+
+
 @router.post("/live/start")
 def start_live_session(payload: LiveStartRequest, db: Session = Depends(get_db)):
     # Validate URL
@@ -226,6 +246,14 @@ def start_live_session(payload: LiveStartRequest, db: Session = Depends(get_db))
     db.add(session)
     db.commit()
     db.refresh(session)
+
+    # Check concurrency limit
+    if not live_capture_service.can_start_capture():
+        active = live_capture_service.get_active_capture_count()
+        raise HTTPException(
+            status_code=429,
+            detail=f"Limite de capturas simultâneas atingido ({active}/{live_capture_service.MAX_CONCURRENT_CAPTURES}). Pare uma captura antes de iniciar outra.",
+        )
 
     # Start capture
     try:
