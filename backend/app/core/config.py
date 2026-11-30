@@ -66,6 +66,14 @@ class Settings(BaseSettings):
 
     @property
     def frontend_dir(self) -> Path:
+        import sys as _sys
+
+        if getattr(_sys, "frozen", False):
+            meipass = getattr(_sys, "_MEIPASS", None)
+            if meipass:
+                p = Path(meipass) / "frontend"
+                if p.exists():
+                    return p
         return ROOT_DIR / "frontend"
 
     @property
