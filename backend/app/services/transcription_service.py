@@ -91,6 +91,49 @@ def transcribe_video(db: Session, video: VideoAsset, *, language: str | None = N
     return transcript
 
 
+def apply_diarization(db: Session, transcript: Transcript, audio_path: str | None = None) -> Transcript:
+    """Apply speaker diarization to a transcript's segments."""
+    from app.services.diarization_service import diarize_segments, extract_audio_from_video
+    from app.models.video import VideoAsset
+    import tempfile
+    from pathlib import Path
+
+    video = db.get(VideoAsset, transcript.video_id)
+    if not video:
+        return transcript
+
+    # Extract audio if not provided
+    if audio_path is None:
+        tmp_audio = Path(tempfile.gettempdir()) / f"audio_{transcript.video_id}.wav"
+        try:
+            audio_path = str(extract_audio_from_video(video.stored_path, tmp_audio))
+        except Exception:
+            audio_path = None
+
+    # Build segment dicts
+    seg_dicts = []
+    for seg in transcript.segments:
+        seg_dicts.append({
+            "start": seg.start_sec,
+            "end": seg.end_sec,
+            "text": seg.text,
+        })
+
+    # Diarize
+    try:
+        diarized = diarize_segments(seg_dicts, audio_path=audio_path)
+    except Exception:
+        diarized = diarize_segments(seg_dicts, audio_path=None)
+
+    # Update segments
+    for seg, d in zip(transcript.segments, diarized):
+        seg.speaker = d.get("speaker", seg.speaker)
+
+    db.commit()
+    db.refresh(transcript)
+    return transcript
+
+
 def transcript_to_prompt_payload(transcript: Transcript, max_segments: int = 300) -> dict[str, Any]:
     segs = transcript.segments[:max_segments]
     return {

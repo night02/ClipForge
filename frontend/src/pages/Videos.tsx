@@ -24,6 +24,11 @@ export default function Videos() {
     finally { setBusyProject(null) }
   }
 
+  async function cancelJob(jobId: number) {
+    try { await api.cancelJobCooperative(jobId); await load() }
+    catch (e: any) { setError(e.message) }
+  }
+
   const videosByProject = new Map<number, any[]>()
   for (const v of videos) {
     const arr = videosByProject.get(v.project_id) || []
@@ -63,13 +68,23 @@ export default function Videos() {
                   <div className="text-xs text-gray-400">
                     <div className="text-gray-300 mb-1">Vídeos</div>
                     {pVideos.length === 0 ? <div>Nenhum vídeo.</div> : pVideos.map(v => (
-                      <div key={v.id} className="truncate">#{v.id} • {v.original_filename} • {v.duration_sec ? `${v.duration_sec.toFixed(1)}s` : '-'} • {v.status}</div>
+                      <div key={v.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate">#{v.id} • {v.original_filename} • {v.duration_sec ? `${v.duration_sec.toFixed(1)}s` : '-'} • {v.status}</span>
+                        {v.status === 'ready' && (
+                          <button onClick={async () => { try { await api.diarizeTranscript(v.id); setError(null) } catch (e: any) { setError(e.message) } }} className="text-xs text-blue-300 hover:text-blue-200 shrink-0">Diarizar</button>
+                        )}
+                      </div>
                     ))}
                   </div>
                   <div className="text-xs text-gray-400">
                     <div className="text-gray-300 mb-1">Jobs recentes</div>
                     {pJobs.length === 0 ? <div>Nenhum job.</div> : pJobs.map(j => (
-                      <div key={j.id} className="truncate">#{j.id} {j.type} • {j.status} • {Math.round((j.progress||0)*100)}% {j.message ? `• ${j.message}` : ''}</div>
+                      <div key={j.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate">#{j.id} {j.type} • {j.status} • {Math.round((j.progress||0)*100)}% {j.message ? `• ${j.message}` : ''}</span>
+                        {['running', 'queued', 'paused'].includes(j.status) && (
+                          <button onClick={() => cancelJob(j.id)} className="text-xs text-red-300 hover:text-red-200 shrink-0">Cancelar</button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
