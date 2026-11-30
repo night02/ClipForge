@@ -290,6 +290,13 @@ def stop_live_session(session_id: int, db: Session = Depends(get_db)):
     # Stop capture
     live_capture_service.stop_capture(session_id)
 
+    # Check for capture errors
+    stderr = live_capture_service.get_capture_stderr(session_id)
+    if stderr:
+        lines = [l for l in stderr.strip().splitlines() if l.strip()]
+        if lines and "error" in stderr.lower():
+            session.error = "Aviso: " + lines[-1]
+
     # Stop analysis thread
     with _analysis_lock:
         thread = _analysis_threads.pop(session_id, None)
@@ -330,7 +337,13 @@ def get_live_session(session_id: int, db: Session = Depends(get_db)):
     # Update status if capture died
     if session.status == "recording" and not live_capture_service.is_capturing(session_id):
         session.status = "error"
-        session.error = "Captura interrompida inesperadamente"
+        stderr = live_capture_service.get_capture_stderr(session_id)
+        if stderr:
+            # Get last few lines of stderr
+            lines = [l for l in stderr.strip().splitlines() if l.strip()]
+            session.error = "Captura interrompida: " + (lines[-1] if lines else "erro desconhecido")
+        else:
+            session.error = "Captura interrompida inesperadamente (sem detalhes de erro)"
         db.commit()
     return _to_out(session)
 

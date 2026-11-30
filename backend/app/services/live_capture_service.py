@@ -22,7 +22,19 @@ class LiveCaptureError(RuntimeError):
 
 # Track active capture processes
 _active_captures: dict[int, subprocess.Popen] = {}
+_capture_stderr: dict[int, str] = {}
 _capture_lock = threading.Lock()
+
+
+def _read_stderr(session_id: int, proc: subprocess.Popen):
+    """Read stderr in background to prevent buffer deadlock and capture errors."""
+    try:
+        stderr_data = proc.stderr.read() if proc.stderr else b""
+        text = stderr_data.decode("utf-8", errors="replace")
+        with _capture_lock:
+            _capture_stderr[session_id] = text
+    except Exception:
+        pass
 
 
 def get_active_capture_count() -> int:
@@ -42,12 +54,18 @@ def start_capture(session_id: int, source_url: str, output_dir: Path, *, segment
             "Pare uma captura antes de iniciar outra."
         )
 
+    # Extract direct stream URL using yt-dlp (needed for Twitch/YouTube)
+    try:
+        stream_url = get_stream_url(source_url)
+    except Exception:
+        stream_url = source_url
+
     output_dir.mkdir(parents=True, exist_ok=True)
     segment_pattern = str(output_dir / "segment_%04d.ts")
 
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning",
-        "-i", source_url,
+        "-i", stream_url,
         "-c", "copy",
         "-f", "segment",
         "-segment_time", str(segment_duration),
@@ -59,7 +77,7 @@ def start_capture(session_id: int, source_url: str, output_dir: Path, *, segment
     try:
         proc = subprocess.Popen(
             cmd,
-            stdout=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
@@ -67,6 +85,10 @@ def start_capture(session_id: int, source_url: str, output_dir: Path, *, segment
         raise LiveCaptureError(f"FFmpeg não encontrado: {e}") from e
     except Exception as e:
         raise LiveCaptureError(f"Falha ao iniciar captura: {e}") from e
+
+    # Start stderr reader thread to prevent buffer deadlock
+    t = threading.Thread(target=_read_stderr, args=(session_id, proc), daemon=True)
+    t.start()
 
     with _capture_lock:
         _active_captures[session_id] = proc
@@ -113,6 +135,11 @@ def get_capture_pid(session_id: int) -> int | None:
     if proc is None:
         return None
     return proc.pid
+
+
+def get_capture_stderr(session_id: int) -> str:
+    with _capture_lock:
+        return _capture_stderr.get(session_id, "")
 
 
 def get_capture_stats(session_id: int) -> dict[str, Any]:
@@ -201,6 +228,41 @@ def merge_segments(output_dir: Path, output_path: Path) -> Path | None:
     if p.returncode != 0:
         raise LiveCaptureError(f"Falha ao mesclar segmentos: {p.stderr[-200:]}")
     return output_path
+
+
+def get_stream_url(source_url: str) -> str:
+    """Extract the actual stream URL using yt-dlp (needed for Twitch/YouTube)."""
+    import yt_dlp
+
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "format": "best",
+    }
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(source_url, download=False)
+    except Exception as e:
+        raise LiveCaptureError(f"Falha ao obter URL do stream: {e}") from e
+
+    if not info:
+        raise LiveCaptureError("Não foi possível obter informações do stream.")
+
+    # Get the direct stream URL
+    url = info.get("url")
+    if not url:
+        # Try formats
+        formats = info.get("formats", [])
+        for f in reversed(formats):
+            if f.get("url") and f.get("protocol", "").startswith("http"):
+                url = f["url"]
+                break
+    if not url:
+        # Fallback to original URL
+        url = source_url
+
+    return url
 
 
 def get_stream_info(source_url: str) -> dict[str, Any]:
