@@ -4,6 +4,20 @@ import json
 from pathlib import Path
 from typing import Any
 
+# Patch av.open to ignore metadata_errors kwarg (incompatibility between av 19.0.2 and faster-whisper 1.1.0)
+try:
+    import av
+
+    _original_av_open = av.open
+
+    def _patched_av_open(*args, **kwargs):
+        kwargs.pop("metadata_errors", None)
+        return _original_av_open(*args, **kwargs)
+
+    av.open = _patched_av_open
+except Exception:
+    pass
+
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
