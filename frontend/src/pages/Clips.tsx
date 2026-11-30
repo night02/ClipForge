@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { Badge, Button, Card, CardHeader } from '../components/ui'
+import { Badge, Button, Card, CardHeader, Select } from '../components/ui'
+
+const STYLE_LABELS: Record<string, string> = {
+  classic: 'Clássico',
+  viral: 'Viral (amarelo)',
+  neon: 'Neon (roxo)',
+  minimalist: 'Minimalista',
+  dynamic: 'Dinâmico',
+}
 
 export default function Clips() {
   const [clips, setClips] = useState<any[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
+  const [styleByClip, setStyleByClip] = useState<Record<number, string>>({})
+  const [defaultStyle, setDefaultStyle] = useState('viral')
 
   async function load() {
     try { setClips(await api.getClips()); setErr(null) }
@@ -15,34 +25,80 @@ export default function Clips() {
 
   async function render(id: number) {
     setBusy(id)
-    try { await api.renderClip(id); await load() }
+    try {
+      const style = styleByClip[id] || defaultStyle
+      await api.renderClip(id, { subtitle_style: style, resolution: '1080p' })
+      await load()
+    }
     catch (e: any) { setErr(e.message) }
     finally { setBusy(null) }
+  }
+
+  async function previewSubtitles(id: number) {
+    try {
+      const style = styleByClip[id] || defaultStyle
+      const ass = await api.getClipSubtitles(id, style)
+      const blob = new Blob([ass], { type: 'text/plain' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `clip_${id}_${style}.ass`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e: any) { setErr(e.message) }
   }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-white">Cortes gerados</h1>
-        <p className="text-gray-400 mt-1">Sugestões da IA e clipes renderizados. Renderização real via FFmpeg.</p>
+        <p className="text-gray-400 mt-1">Sugestões da IA e clipes renderizados com legendas queimadas (ASS). Renderização real via FFmpeg.</p>
       </div>
+
+      <Card className="max-w-3xl">
+        <CardHeader title="Estilo de legenda padrão" subtitle="Aplicado ao renderizar clipes sem estilo específico" />
+        <div className="p-4 flex items-center gap-3">
+          <Select value={defaultStyle} onChange={e => setDefaultStyle(e.target.value)} className="max-w-xs">
+            {Object.entries(STYLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+          <span className="text-xs text-gray-500">Estilos: clássico, viral (amarelo), neon (roxo), minimalista, dinâmico</span>
+        </div>
+      </Card>
+
       {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
+
       <Card>
-        <CardHeader title="Clipes" subtitle="Sugestões, status e exportação" />
+        <CardHeader title="Clipes" subtitle="Sugestões, status, legendas e exportação" />
         <div className="p-4 space-y-3">
           {clips.length === 0 && <div className="text-sm text-gray-400">Nenhum corte ainda. Crie um projeto, importe vídeo e gere cortes.</div>}
           {clips.map(c => (
-            <div key={c.id} className="p-4 rounded-xl border border-border/60 bg-white/[0.02] flex flex-col md:flex-row md:items-center gap-3 justify-between">
-              <div className="min-w-0">
-                <div className="font-medium text-white truncate">{c.title} <span className="text-gray-500 text-xs">#{c.id}</span></div>
-                <div className="text-xs text-gray-400 mt-0.5">{c.start_sec?.toFixed?.(2)}s - {c.end_sec?.toFixed?.(2)}s • score {c.score ?? '-'} • {c.aspect}</div>
-                {c.rationale && <div className="text-xs text-gray-500 mt-1 line-clamp-2">{c.rationale}</div>}
-                {c.output_path && <div className="text-xs text-emerald-300/80 mt-1 break-all">{c.output_path}</div>}
+            <div key={c.id} className="p-4 rounded-xl border border-border/60 bg-white/[0.02] flex flex-col gap-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-medium text-white truncate">{c.title} <span className="text-gray-500 text-xs">#{c.id}</span></div>
+                  <div className="text-xs text-gray-400 mt-0.5">{c.start_sec?.toFixed?.(2)}s - {c.end_sec?.toFixed?.(2)}s • score {c.score ?? '-'} • {c.aspect}</div>
+                  {c.rationale && <div className="text-xs text-gray-500 mt-1 line-clamp-2">{c.rationale}</div>}
+                  {c.output_path && <div className="text-xs text-emerald-300/80 mt-1 break-all">{c.output_path}</div>}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge tone={c.status === 'ready' ? 'ok' : c.status === 'failed' ? 'err' : 'default'}>{c.status}</Badge>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Badge tone={c.status === 'ready' ? 'ok' : c.status === 'failed' ? 'err' : 'default'}>{c.status}</Badge>
-                <Button variant="ghost" onClick={() => render(c.id)} disabled={busy === c.id || c.status === 'rendering'}>{busy === c.id ? 'Renderizando...' : 'Renderizar'}</Button>
-                {c.output_path && <a className="text-sm px-3 py-2 rounded-xl bg-white/5 border border-border/70 hover:bg-white/10" href={`/api/media/file?path=${encodeURIComponent(c.output_path)}`} target="_blank">Abrir</a>}
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={styleByClip[c.id] || defaultStyle}
+                  onChange={e => setStyleByClip({ ...styleByClip, [c.id]: e.target.value })}
+                  className="max-w-[160px] text-xs"
+                >
+                  {Object.entries(STYLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </Select>
+                <Button variant="ghost" onClick={() => render(c.id)} disabled={busy === c.id || c.status === 'rendering'} className="text-xs">
+                  {busy === c.id ? 'Renderizando...' : 'Renderizar com legenda'}
+                </Button>
+                <Button variant="ghost" onClick={() => previewSubtitles(c.id)} className="text-xs">
+                  Baixar .ass
+                </Button>
+                {c.output_path && <a className="text-xs px-3 py-2 rounded-xl bg-white/5 border border-border/70 hover:bg-white/10" href={`/api/media/file?path=${encodeURIComponent(c.output_path)}`} target="_blank">Abrir vídeo</a>}
               </div>
             </div>
           ))}

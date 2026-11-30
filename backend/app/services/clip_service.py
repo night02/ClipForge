@@ -12,6 +12,7 @@ from app.models.clip import Clip
 from app.models.transcript import Transcript
 from app.models.video import VideoAsset
 from app.services.storage_service import ensure_within
+from app.services.subtitle_service import generate_ass_for_clip, STYLES
 
 
 class ClipRenderError(RuntimeError):
@@ -54,8 +55,23 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         f"crop={target_w}:{target_h},setsar=1"
     )
 
-    # Optional burned-in simple subtitles using drawtext for first MVP (ASS pipeline next)
-    # We'll render without embedded subtitles in this base step; subtitle system comes next.
+    # Generate ASS subtitle file and burn in if transcript exists and style is valid
+    ass_path = None
+    if subtitle_style and subtitle_style in STYLES:
+        try:
+            ass_path = generate_ass_for_clip(
+                db, clip, style_name=subtitle_style, width=target_w, height=target_h,
+                output_dir=settings.resolved_storage_dir / "temp",
+            )
+            # Escape path for FFmpeg filter (use forward slashes, escape colons)
+            ass_escaped = str(ass_path).replace("\\", "/").replace(":", "\\\\:")
+            vf = vf + f",subtitles='{ass_escaped}'"
+        except Exception as e:
+            # Don't fail render if subtitles fail; log and continue
+            import logging
+            logging.getLogger("clipforge").warning("Subtitle generation failed: %s", e)
+            ass_path = None
+
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-ss", str(max(0, clip.start_sec)),
@@ -68,6 +84,13 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         str(out_path),
     ]
     _run(cmd, timeout=900)
+
+    # Clean up temp ASS file
+    if ass_path is not None:
+        try:
+            ass_path.unlink(missing_ok=True)
+        except Exception:
+            pass
 
     clip.output_path = str(out_path)
     clip.status = "ready"
