@@ -31,6 +31,8 @@ export const api = {
     fd.append('file', file)
     return request<any>('/api/videos/upload', { method: 'POST', body: fd })
   },
+  validateUrl: (url: string) => request<any>('/api/urls/validate', { method: 'POST', body: JSON.stringify({ url }) }),
+  importFromUrl: (projectId: number, url: string, maxHeight: number = 1080) => request<any>('/api/videos/import-url', { method: 'POST', body: JSON.stringify({ project_id: projectId, url, max_height: maxHeight }) }),
   getJobs: () => request<any[]>('/api/jobs?limit=50'),
   getJob: (id: number) => request<any>(`/api/jobs/${id}`),
   generateClips: (payload: any) => request<any>('/api/jobs/generate-clips', { method: 'POST', body: JSON.stringify(payload) }),
