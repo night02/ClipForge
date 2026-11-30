@@ -16,12 +16,13 @@ if getattr(sys, "frozen", False):
 
 import uvicorn
 from app.core.config import settings
-
+# Explicit import so PyInstaller bundles app.main and its dependencies (fastapi, etc.)
+import app.main  # noqa: F401
 
 def main() -> None:
     host = os.environ.get("CLIPFORGE_HOST", settings.host)
     port = int(os.environ.get("CLIPFORGE_PORT", str(settings.port)))
-    uvicorn.run("app.main:app", host=host, port=port, reload=False)
+    uvicorn.run(app.main.app, host=host, port=port, reload=False)
 
 
 if __name__ == "__main__":

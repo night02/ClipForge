@@ -22,6 +22,9 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --hidden-import uvicorn.protocols.websockets.auto `
   --hidden-import uvicorn.lifespan.on `
   --collect-all app `
+  --collect-all fastapi `
+  --collect-all starlette `
+  --collect-all uvicorn `
   backend/run_server.py
 
 Write-Host '[3/4] Build ClipForgeLauncher.exe...'

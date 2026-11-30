@@ -52,6 +52,9 @@ jobs:
             --hidden-import uvicorn.protocols.websockets.auto `
             --hidden-import uvicorn.lifespan.on `
             --collect-all app `
+            --collect-all fastapi `
+            --collect-all starlette `
+            --collect-all uvicorn `
             backend/run_server.py
 
       - name: Build launcher exe
