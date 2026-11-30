@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import os
+import sys as _sys
 from pathlib import Path
 from typing import List
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
+if getattr(_sys, "frozen", False):
+    # PyInstaller: use a persistent directory instead of the temp extraction dir
+    _local = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    ROOT_DIR = Path(_local) / "ClipForge"
+else:
+    ROOT_DIR = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
