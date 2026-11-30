@@ -5,7 +5,7 @@ Plataforma local para edição automática de vídeos com IA (MVP em desenvolvim
 ## Download (Windows, auto-atualizável)
 
 - Baixe o **`ClipForgeLauncher.exe`** na [Release mais recente](https://github.com/night02/ClipForge/releases/latest).
-- Execute o launcher: ele consulta a release mais recente no GitHub, baixa/atualiza `ClipForge-win64.zip` quando houver nova versão e inicia o ClipForge.
+- Execute o launcher: ele consulta a release mais recente no GitHub, baixa/atualiza `ClipForge-win64.zip` quando houver nova versão e inicia o ClipForge como **aplicativo desktop** (janela nativa, não navegador).
 - Dados/instalação ficam em `%LOCALAPPDATA%\ClipForge\`.
 
 > Requer FFmpeg/FFprobe no PATH para processamento real de vídeo. O launcher atualiza o app; dependências do sistema (FFmpeg) são externas.

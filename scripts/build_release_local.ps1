@@ -11,7 +11,7 @@ npm.cmd run build
 Pop-Location
 
 Write-Host '[2/4] Build ClipForgeServer.exe...'
-& $py -m PyInstaller --noconfirm --clean --onefile --name ClipForgeServer `
+& $py -m PyInstaller --noconfirm --clean --onefile --name ClipForge `
   --paths "$root/backend" `
   --add-data "$root/backend;backend" `
   --add-data "$root/frontend/dist;frontend/dist" `
@@ -21,11 +21,13 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --hidden-import uvicorn.protocols.http.auto `
   --hidden-import uvicorn.protocols.websockets.auto `
   --hidden-import uvicorn.lifespan.on `
+  --hidden-import webview `
   --collect-all app `
   --collect-all fastapi `
   --collect-all starlette `
   --collect-all uvicorn `
-  backend/run_server.py
+  --collect-all webview `
+  backend/desktop.py
 
 Write-Host '[3/4] Build ClipForgeLauncher.exe...'
 & $py -m PyInstaller --noconfirm --clean --onefile --name ClipForgeLauncher updater/launcher.py

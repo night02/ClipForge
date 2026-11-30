@@ -230,7 +230,7 @@ def ensure_ffmpeg() -> str | None:
 
 
 def run_app(app_root: Path) -> int:
-    exe = app_root / "ClipForgeServer.exe"
+    exe = app_root / "ClipForge.exe"
     bat = app_root / "iniciar.bat"
     env = os.environ.copy()  # includes PATH possibly updated by ensure_ffmpeg
     if exe.exists():

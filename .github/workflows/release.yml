@@ -37,11 +37,11 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build server exe
+      - name: Build desktop exe
         shell: pwsh
         run: |
           $root = Resolve-Path .
-          pyinstaller --noconfirm --clean --onefile --name ClipForgeServer `
+          pyinstaller --noconfirm --clean --onefile --name ClipForge `
             --paths "$root/backend" `
             --add-data "$root/backend;backend" `
             --add-data "$root/frontend/dist;frontend/dist" `
@@ -51,11 +51,13 @@ jobs:
             --hidden-import uvicorn.protocols.http.auto `
             --hidden-import uvicorn.protocols.websockets.auto `
             --hidden-import uvicorn.lifespan.on `
+            --hidden-import webview `
             --collect-all app `
             --collect-all fastapi `
             --collect-all starlette `
             --collect-all uvicorn `
-            backend/run_server.py
+            --collect-all webview `
+            backend/desktop.py
 
       - name: Build launcher exe
         shell: pwsh
@@ -68,7 +70,7 @@ jobs:
           $v = (Get-Content VERSION).Trim()
           $stage = "package/ClipForge"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item dist/ClipForgeServer.exe $stage/
+          Copy-Item dist/ClipForge.exe $stage/
           Copy-Item iniciar.bat $stage/ -ErrorAction SilentlyContinue
           Copy-Item instalar.bat $stage/ -ErrorAction SilentlyContinue
           Copy-Item README.md $stage/

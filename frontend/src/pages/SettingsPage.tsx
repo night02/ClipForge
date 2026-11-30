@@ -74,12 +74,18 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Provedor">
-              <Select value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}>
+              <Select value={form.provider} onChange={e => {
+                const p = e.target.value
+                let url = form.base_url
+                if (p === 'opencode-zen') url = 'https://opencode.ai/zen/v1'
+                setForm({ ...form, provider: p, base_url: url })
+              }}>
                 <option value="openai-compatible">OpenAI-compatible</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="groq">Groq</option>
                 <option value="openrouter">OpenRouter</option>
+                <option value="opencode-zen">OpenCode Zen (free models)</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="ollama">Ollama</option>
                 <option value="custom">Personalizado</option>
@@ -96,6 +102,25 @@ export default function SettingsPage() {
             </Field>
             <Field label="Modelo">
               <Input value={form.model} onChange={e => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o-mini / llama-3.1-..." />
+              {form.provider === 'opencode-zen' && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  <span className="text-xs text-gray-500 self-center">Modelos gratuitos:</span>
+                  {[
+                    { id: 'beam-free', label: 'Beam Free' },
+                    { id: 'flint-40b-free', label: 'Flint 40B Free' },
+                    { id: 'big-pickle', label: 'Bickle Pickle' },
+                  ].map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, model: m.id })}
+                      className={`text-xs px-3 py-1.5 rounded-lg border transition ${form.model === m.id ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-white/5 border-border/70 text-gray-300 hover:bg-white/10'}`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </Field>
           </div>
 

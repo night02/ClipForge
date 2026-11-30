@@ -22,6 +22,8 @@ def _build_chat_url(cfg: AIProviderConfig) -> str:
             base = "https://api.groq.com/openai/v1"
         elif cfg.provider == "openrouter":
             base = "https://openrouter.ai/api/v1"
+        elif cfg.provider == "opencode-zen":
+            base = "https://opencode.ai/zen/v1"
         elif cfg.provider == "ollama":
             base = "http://127.0.0.1:11434/v1"
         else:
@@ -34,7 +36,11 @@ def _build_chat_url(cfg: AIProviderConfig) -> str:
 def _headers(cfg: AIProviderConfig) -> dict[str, str]:
     h = {"Content-Type": "application/json"}
     if cfg.api_key:
-        h["Authorization"] = f"Bearer {cfg.api_key}"
+        # OpenCode Zen uses x-api-key header
+        if cfg.provider == "opencode-zen":
+            h["x-api-key"] = cfg.api_key
+        else:
+            h["Authorization"] = f"Bearer {cfg.api_key}"
     # OpenRouter recommends these headers; harmless otherwise
     if cfg.provider == "openrouter":
         h.setdefault("HTTP-Referer", "http://localhost:8765")
