@@ -7,6 +7,7 @@ import SettingsPage from './pages/SettingsPage'
 import BatchProcessing from './pages/BatchProcessing'
 import Clips from './pages/Clips'
 import Editor from './pages/Editor'
+import Lives from './pages/Lives'
 import SocialAccounts from './pages/SocialAccounts'
 import SimplePage from './pages/SimplePage'
 
@@ -20,7 +21,7 @@ export default function App() {
         <Route path="/clips" element={<Clips />} />
         <Route path="/batch" element={<BatchProcessing />} />
         <Route path="/editor" element={<Editor />} />
-        <Route path="/lives" element={<SimplePage title="Lives" subtitle="Captura e cortes em transmissões" body="Módulo de lives será implementado como subsistema independente (buffer circular + gravação + análise assíncrona)." />} />
+        <Route path="/lives" element={<Lives />} />
         <Route path="/publish" element={<SocialAccounts />} />
         <Route path="/schedule" element={<SimplePage title="Agendamentos" subtitle="Fila de publicação" body="Agendamento dependerá das integrações de publicação e de um scheduler local persistente." />} />
         <Route path="/creators" element={<SimplePage title="Criadores" subtitle="Perfis e presets" body="Área para presets por criador/canal (estilo de legenda, formato, prompts) será adicionada após MVP de corte." />} />

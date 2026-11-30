@@ -64,4 +64,12 @@ export const api = {
   cancelBatch: (id: number) => request<any>(`/api/batches/${id}/cancel`, { method: 'POST' }),
   cancelJobCooperative: (id: number) => request<any>(`/api/jobs/${id}/cancel-cooperative`, { method: 'POST' }),
   getSystemResources: () => request<any>('/api/system/resources'),
+  getLivePlatforms: () => request<any>('/api/live/platforms'),
+  startLive: (payload: any) => request<any>('/api/live/start', { method: 'POST', body: JSON.stringify(payload) }),
+  stopLive: (id: number) => request<any>(`/api/live/${id}/stop`, { method: 'POST' }),
+  getLiveSessions: () => request<any[]>('/api/live/sessions'),
+  getLiveSession: (id: number) => request<any>(`/api/live/${id}`),
+  deleteLiveSession: (id: number) => request<any>(`/api/live/${id}`, { method: 'DELETE' }),
+  getLiveSegments: (id: number) => request<any>(`/api/live/${id}/segments`),
+  exportLiveClip: (id: number, start: number, end: number) => request<any>(`/api/live/${id}/export-clip`, { method: 'POST', body: JSON.stringify({ start_sec: start, end_sec: end }) }),
 }
