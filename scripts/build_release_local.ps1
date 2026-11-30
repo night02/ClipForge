@@ -27,6 +27,8 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --collect-all starlette `
   --collect-all uvicorn `
   --collect-all webview `
+  --collect-all sqlalchemy `
+  --collect-all pydantic `
   backend/desktop.py
 
 Write-Host '[3/4] Build ClipForgeLauncher.exe...'
@@ -36,7 +38,7 @@ Write-Host '[4/4] Empacotar zip...'
 $stage = Join-Path $root 'package/ClipForge'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item dist/ClipForgeServer.exe $stage/
+Copy-Item dist/ClipForge.exe $stage/
 Copy-Item README.md,$VERSION,.env.example,instalar.bat,iniciar.bat $stage/ -ErrorAction SilentlyContinue
 @('config','database','logs','storage/originals','storage/clips','storage/thumbnails','storage/audio','storage/projects','storage/temp') | ForEach-Object {
   New-Item -ItemType Directory -Force -Path (Join-Path $stage $_) | Out-Null

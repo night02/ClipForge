@@ -57,6 +57,8 @@ jobs:
             --collect-all starlette `
             --collect-all uvicorn `
             --collect-all webview `
+            --collect-all sqlalchemy `
+            --collect-all pydantic `
             backend/desktop.py
 
       - name: Build launcher exe

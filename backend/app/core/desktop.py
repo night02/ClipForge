@@ -1,3 +1,4 @@
+"""Desktop entry point for ClipForge using PyWebView."""
 from __future__ import annotations
 
 import os
@@ -6,33 +7,45 @@ import threading
 import time
 from pathlib import Path
 
-import uvicorn
+# Ensure backend is on path
+if getattr(sys, "frozen", False):
+    base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    backend = base / "backend"
+    if backend.exists() and str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
+    if str(base) not in sys.path:
+        sys.path.insert(0, str(base))
+else:
+    backend = Path(__file__).resolve().parent.parent
+    if str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
 
+import uvicorn
 from app.core.config import settings
+# Explicit imports so PyInstaller bundles all dependencies
+import app.main  # noqa: F401
+import sqlalchemy  # noqa: F401
+import fastapi  # noqa: F401
 
 
 def _start_server():
-    """Start the FastAPI server in a background thread."""
     host = settings.host
     port = settings.port
     uvicorn.run(
-        "app.main:app",
+        app.main.app,
         host=host,
         port=port,
         reload=False,
-        log_level="info",
+        log_level="warning",
     )
 
 
 def run_desktop():
-    """Run ClipForge as a desktop application using PyWebView."""
     import webview
 
-    # Start server in background thread
     server_thread = threading.Thread(target=_start_server, daemon=True)
     server_thread.start()
 
-    # Wait for server to be ready
     import urllib.request
     url = f"http://{settings.host}:{settings.port}"
     for _ in range(50):
@@ -45,7 +58,6 @@ def run_desktop():
         print("Servidor não iniciou a tempo.")
         sys.exit(1)
 
-    # Create native window
     window = webview.create_window(
         title=settings.app_name,
         url=url,
@@ -54,12 +66,10 @@ def run_desktop():
         resizable=True,
         fullscreen=False,
         min_size=(900, 600),
+        text_select=True,
     )
 
-    # Start the GUI event loop (blocks until window closes)
     webview.start(debug=settings.debug)
-
-    # Cleanup: server thread is daemon, will be killed on exit
 
 
 if __name__ == "__main__":

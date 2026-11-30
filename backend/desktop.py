@@ -22,13 +22,20 @@ else:
 
 import uvicorn
 from app.core.config import settings
+# Explicit imports so PyInstaller bundles all dependencies
+import app.main  # noqa: F401
+import sqlalchemy  # noqa: F401
+import fastapi  # noqa: F401
+import starlette  # noqa: F401
+import pydantic  # noqa: F401
+import pydantic_settings  # noqa: F401
 
 
 def _start_server():
     host = settings.host
     port = settings.port
     uvicorn.run(
-        "app.main:app",
+        app.main.app,
         host=host,
         port=port,
         reload=False,
