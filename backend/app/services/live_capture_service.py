@@ -239,6 +239,7 @@ def get_stream_url(source_url: str) -> str:
         "no_warnings": True,
         "skip_download": True,
         "format": "best",
+        "retries": 3,
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -269,7 +270,7 @@ def get_stream_info(source_url: str) -> dict[str, Any]:
     """Get stream info without downloading."""
     import yt_dlp
 
-    ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+    ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True, "retries": 3}
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(source_url, download=False)

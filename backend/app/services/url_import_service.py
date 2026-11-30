@@ -84,12 +84,24 @@ def get_video_info(url: str) -> dict[str, Any]:
         "no_warnings": True,
         "skip_download": True,
         "extract_flat": False,
+        "retries": 3,
+        "fragment_retries": 3,
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
-        raise URLImportError(f"Falha ao extrair informações: {e}") from e
+        err_msg = str(e)
+        if "page needs to be reloaded" in err_msg.lower() or "reloaded" in err_msg.lower():
+            raise URLImportError(
+                "YouTube mudou sua estrutura de página. O yt-dlp foi atualizado, mas pode ser necessário tentar novamente. "
+                "Se o erro persistir, tente atualizar o yt-dlp: pip install --upgrade yt-dlp"
+            ) from e
+        if "video unavailable" in err_msg.lower() or "private video" in err_msg.lower():
+            raise URLImportError("Vídeo indisponível ou privado. Verifique se o vídeo é público.") from e
+        if "sign in" in err_msg.lower() or "login" in err_msg.lower():
+            raise URLImportError("Este vídeo requer login. Vídeos com restrição de idade ou privados não são suportados.") from e
+        raise URLImportError(f"Falha ao extrair informações: {err_msg}") from e
 
     if not info:
         raise URLImportError("Não foi possível obter informações do vídeo.")
@@ -140,6 +152,8 @@ def download_video(url: str, dest_dir: Path, *, max_height: int = 1080, progress
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
+        "retries": 3,
+        "fragment_retries": 3,
         # Avoid DRM-protected content
         "allow_unplayable_formats": False,
     }
