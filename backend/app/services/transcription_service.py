@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.transcript import Transcript, TranscriptSegment
+from app.models.video import VideoAsset
+
+
+class TranscriptionError(RuntimeError):
+    pass
+
+
+def get_video_transcript(db: Session, video_id: int) -> Transcript | None:
+    return db.query(Transcript).filter(Transcript.video_id == video_id).first()
+
+
+def transcribe_video(db: Session, video: VideoAsset, *, language: str | None = None, model_size: str | None = None) -> Transcript:
+    existing = get_video_transcript(db, video.id)
+    if existing and existing.segments:
+        return existing
+
+    media_path = Path(video.stored_path)
+    if not media_path.exists():
+        raise TranscriptionError(f"Arquivo de vídeo não encontrado: {media_path}")
+
+    model_size = model_size or settings.whisper_model
+    lang = None if not language or language == "auto" else language
+
+    try:
+        from faster_whisper import WhisperModel
+    except Exception as e:
+        raise TranscriptionError(f"faster-whisper indisponível: {e}") from e
+
+    try:
+        model = WhisperModel(model_size, device=settings.whisper_device, compute_type=settings.whisper_compute_type)
+        segments_iter, info = model.transcribe(
+            str(media_path),
+            language=lang,
+            vad_filter=True,
+            word_timestamps=True,
+            beam_size=1,
+            condition_on_previous_text=False,
+        )
+    except Exception as e:
+        raise TranscriptionError(f"Falha na transcrição: {e}") from e
+
+    # Clear old transcript if present
+    if existing:
+        db.delete(existing)
+        db.commit()
+
+    transcript = Transcript(
+        video_id=video.id,
+        language=getattr(info, "language", None) or lang or "unknown",
+        model=model_size,
+        text="",
+    )
+    db.add(transcript)
+    db.flush()
+
+    full_parts: list[str] = []
+    for seg in segments_iter:
+        text = (seg.text or "").strip()
+        if not text:
+            continue
+        words = []
+        for w in (getattr(seg, "words", None) or []):
+            words.append({
+                "start": float(getattr(w, "start", seg.start) or seg.start),
+                "end": float(getattr(w, "end", seg.end) or seg.end),
+                "word": str(getattr(w, "word", "")).strip(),
+                "prob": float(getattr(w, "probability", 0.0) or 0.0),
+            })
+        db.add(TranscriptSegment(
+            transcript_id=transcript.id,
+            start_sec=float(seg.start),
+            end_sec=float(seg.end),
+            text=text,
+            words_json=json.dumps(words, ensure_ascii=False),
+        ))
+        full_parts.append(text)
+
+    transcript.text = "\n".join(full_parts)
+    db.commit()
+    db.refresh(transcript)
+    return transcript
+
+
+def transcript_to_prompt_payload(transcript: Transcript, max_segments: int = 300) -> dict[str, Any]:
+    segs = transcript.segments[:max_segments]
+    return {
+        "language": transcript.language,
+        "segments": [
+            {
+                "start": round(s.start_sec, 2),
+                "end": round(s.end_sec, 2),
+                "text": s.text,
+            }
+            for s in segs
+        ],
+    }

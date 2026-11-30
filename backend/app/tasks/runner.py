@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from app.db.session import SessionLocal
+from app.services.pipeline_service import run_generate_clips
+
+logger = logging.getLogger("clipforge.tasks")
+
+_executor: ThreadPoolExecutor | None = None
+_lock = threading.Lock()
+
+
+def get_executor(max_workers: int = 1) -> ThreadPoolExecutor:
+    global _executor
+    with _lock:
+        if _executor is None:
+            _executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="clipforge-job")
+        return _executor
+
+
+def submit_generate_clips(job_id: int, max_workers: int = 1) -> None:
+    ex = get_executor(max_workers=max_workers)
+
+    def _run():
+        db = SessionLocal()
+        try:
+            run_generate_clips(db, job_id)
+        except Exception:
+            logger.exception("Unhandled error in job %s", job_id)
+        finally:
+            db.close()
+
+    ex.submit(_run)

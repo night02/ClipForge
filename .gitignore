@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Env/secrets
+.env
+.env.*
+!.env.example
+config/local.json
+config/secrets.*
+
+# Runtime/storage
+storage/originals/*
+storage/clips/*
+storage/thumbnails/*
+storage/audio/*
+storage/projects/*
+storage/temp/*
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+logs/*
+*.log
+
+# OS/IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Keep dirs
+!.gitkeep
+!storage/**/.gitkeep
+!database/.gitkeep
+!logs/.gitkeep
+!config/.gitkeep
+
+# Test artifacts
+storage_test/
+database/test_clipforge.db
+
+# Build
+build/
+dist/
+*.spec.bak
+updater/dist/
+updater/build/
+*.exe
+!ClipForge-Launcher.exe

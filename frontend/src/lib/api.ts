@@ -1,0 +1,43 @@
+export type ApiError = { detail?: string; message?: string }
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(init?.headers || {}),
+    },
+  })
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`
+    try {
+      const data = (await res.json()) as ApiError
+      msg = data.detail || data.message || msg
+    } catch {}
+    throw new Error(msg)
+  }
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+export const api = {
+  health: () => request<any>('/api/health'),
+  getProjects: () => request<any[]>('/api/projects'),
+  createProject: (payload: any) => request<any>('/api/projects', { method: 'POST', body: JSON.stringify(payload) }),
+  getVideos: (projectId?: number) => request<any[]>(`/api/videos${projectId ? `?project_id=${projectId}` : ''}`),
+  uploadVideo: async (projectId: number, file: File) => {
+    const fd = new FormData()
+    fd.append('project_id', String(projectId))
+    fd.append('file', file)
+    return request<any>('/api/videos/upload', { method: 'POST', body: fd })
+  },
+  getJobs: () => request<any[]>('/api/jobs?limit=50'),
+  getJob: (id: number) => request<any>(`/api/jobs/${id}`),
+  generateClips: (payload: any) => request<any>('/api/jobs/generate-clips', { method: 'POST', body: JSON.stringify(payload) }),
+  cancelJob: (id: number) => request<any>(`/api/jobs/${id}/cancel`, { method: 'POST' }),
+  getClips: (projectId?: number) => request<any[]>(`/api/clips${projectId ? `?project_id=${projectId}` : ''}`),
+  renderClip: (id: number, payload?: any) => request<any>(`/api/clips/${id}/render`, { method: 'POST', body: JSON.stringify(payload || {}) }),
+  getAISettings: () => request<any>('/api/settings/ai'),
+  saveAISettings: (payload: any) => request<any>('/api/settings/ai', { method: 'PUT', body: JSON.stringify(payload) }),
+  testAISettings: () => request<any>('/api/settings/ai/test', { method: 'POST' }),
+}

@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
+import { Card, CardHeader, Input, Select, Button } from '../components/ui'
+
+const defaultForm = {
+  provider: 'openai-compatible',
+  base_url: '',
+  api_key: '',
+  model: '',
+  temperature: 0.3,
+  max_tokens: '',
+  timeout: 120,
+  fallback_model: '',
+}
+
+export default function SettingsPage() {
+  const [form, setForm] = useState<any>(defaultForm)
+  const [hasKey, setHasKey] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    api.getAISettings().then(data => {
+      setForm({
+        ...defaultForm,
+        ...data,
+        api_key: '',
+        max_tokens: data.max_tokens ?? '',
+        temperature: data.temperature ?? 0.3,
+      })
+      setHasKey(!!data.has_api_key)
+    }).catch(e => setErr(e.message))
+  }, [])
+
+  async function save() {
+    setLoading(true); setErr(null); setMsg(null)
+    try {
+      const payload = {
+        ...form,
+        temperature: form.temperature === '' ? null : Number(form.temperature),
+        max_tokens: form.max_tokens === '' ? null : Number(form.max_tokens),
+        timeout: Number(form.timeout || 120),
+      }
+      const res = await api.saveAISettings(payload)
+      setHasKey(!!res.has_api_key)
+      setForm((f: any) => ({ ...f, api_key: '' }))
+      setMsg('Configurações de IA salvas.')
+    } catch (e: any) { setErr(e.message) }
+    finally { setLoading(false) }
+  }
+
+  async function testConnection() {
+    setLoading(true); setErr(null); setMsg(null)
+    try {
+      const res = await api.testAISettings()
+      setMsg(`Conexão IA OK: ${JSON.stringify(res.response).slice(0, 180)}`)
+    } catch (e: any) { setErr(e.message) }
+    finally { setLoading(false) }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-white">Configurações</h1>
+        <p className="text-gray-400 mt-1">Configure provedores de IA e parâmetros locais. Chaves não são expostas pela API.</p>
+      </div>
+
+      <Card className="max-w-4xl">
+        <CardHeader title="Provedor de IA" subtitle="Configuração centralizada (DB local). Teste de conexão e listagem de modelos serão adicionados." />
+        <div className="p-5 space-y-4">
+          {msg && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{msg}</div>}
+          {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Provedor">
+              <Select value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}>
+                <option value="openai-compatible">OpenAI-compatible</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="groq">Groq</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="ollama">Ollama</option>
+                <option value="custom">Personalizado</option>
+              </Select>
+            </Field>
+            <Field label="API Base URL">
+              <Input value={form.base_url} onChange={e => setForm({ ...form, base_url: e.target.value })} placeholder="https://api.exemplo.com/v1" />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label={`API Key ${hasKey ? '(já configurada - deixe vazio para manter)' : ''}`}>
+              <Input type="password" value={form.api_key} onChange={e => setForm({ ...form, api_key: e.target.value })} placeholder={hasKey ? '•••••••• (mantida)' : 'sk-...'} />
+            </Field>
+            <Field label="Modelo">
+              <Input value={form.model} onChange={e => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o-mini / llama-3.1-..." />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Field label="Temperatura"><Input type="number" step="0.1" min="0" max="2" value={form.temperature} onChange={e => setForm({ ...form, temperature: e.target.value })} /></Field>
+            <Field label="Max tokens"><Input type="number" min="1" value={form.max_tokens} onChange={e => setForm({ ...form, max_tokens: e.target.value })} placeholder="opcional" /></Field>
+            <Field label="Timeout (s)"><Input type="number" min="5" max="600" value={form.timeout} onChange={e => setForm({ ...form, timeout: e.target.value })} /></Field>
+            <Field label="Modelo fallback"><Input value={form.fallback_model} onChange={e => setForm({ ...form, fallback_model: e.target.value })} placeholder="opcional" /></Field>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <Button onClick={save} disabled={loading}>{loading ? 'Salvando...' : 'Salvar'}</Button>
+            <Button variant="ghost" onClick={testConnection} disabled={loading}>Testar conexão</Button>
+            <Button variant="ghost" disabled title="Listagem de modelos depende do provedor; será adicionada">Listar modelos</Button>
+          </div>
+          <p className="text-xs text-gray-500">Observação: o modelo usado no OpenCode durante o desenvolvimento não é o provedor de IA do app. Configure aqui o provedor que o ClipForge usará em runtime.</p>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block"><div className="text-sm text-gray-300 mb-1.5">{label}</div>{children}</label>
+}
