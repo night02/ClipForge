@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { Badge, Button, Card, CardHeader, Select } from '../components/ui'
+import { toast } from '../lib/toast'
 
 const STYLE_LABELS: Record<string, string> = {
   classic: 'Clássico',
@@ -31,8 +32,9 @@ export default function Clips() {
       const ft = faceTracking[id] || false
       await api.renderClip(id, { subtitle_style: style, resolution: '1080p', enable_face_tracking: ft })
       await load()
+      toast.success(`Corte #${id} renderizado com legenda "${style}".`)
     }
-    catch (e: any) { setErr(e.message) }
+    catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha no render') }
     finally { setBusy(null) }
   }
 
@@ -47,7 +49,8 @@ export default function Clips() {
       a.download = `clip_${id}_${style}.ass`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (e: any) { setErr(e.message) }
+      toast.success('Legenda .ass baixada.')
+    } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao exportar legenda') }
   }
 
   return (

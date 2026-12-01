@@ -42,6 +42,7 @@ export const api = {
   cancelJob: (id: number) => request<any>(`/api/jobs/${id}/cancel`, { method: 'POST' }),
   getClips: (projectId?: number) => request<any[]>(`/api/clips${projectId ? `?project_id=${projectId}` : ''}`),
   diarizeTranscript: (videoId: number) => request<any>(`/api/videos/${videoId}/diarize`, { method: 'POST' }),
+  getTranscript: (videoId: number) => request<any>(`/api/videos/${videoId}/transcript`),
   renderClip: (id: number, payload?: any) => request<any>(`/api/clips/${id}/render`, { method: 'POST', body: JSON.stringify(payload || {}) }),
   analyzeClipFaces: (id: number) => request<any>(`/api/clips/${id}/face-analysis`),
   getVideoInfo: (id: number) => request<any>(`/api/editor/video/${id}/info`),

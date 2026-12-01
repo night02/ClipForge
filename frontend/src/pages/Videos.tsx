@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { Badge, Button, Card, CardHeader } from '../components/ui'
+import { toast } from '../lib/toast'
 
 export default function Videos() {
   const [projects, setProjects] = useState<any[]>([])
@@ -19,14 +20,14 @@ export default function Videos() {
 
   async function generate(projectId: number) {
     setBusyProject(projectId); setError(null)
-    try { await api.generateClips({ project_id: projectId, max_clips: 5, min_duration_sec: 15, max_duration_sec: 60 }); await load() }
-    catch (e: any) { setError(e.message) }
+    try { await api.generateClips({ project_id: projectId, max_clips: 5, min_duration_sec: 15, max_duration_sec: 60 }); await load(); toast.success('Geração de cortes enfileirada.') }
+    catch (e: any) { setError(e.message); toast.error(e.message || 'Falha ao gerar cortes') }
     finally { setBusyProject(null) }
   }
 
   async function cancelJob(jobId: number) {
     try { await api.cancelJobCooperative(jobId); await load() }
-    catch (e: any) { setError(e.message) }
+    catch (e: any) { setError(e.message); toast.error(e.message || 'Falha ao cancelar job') }
   }
 
   const videosByProject = new Map<number, any[]>()

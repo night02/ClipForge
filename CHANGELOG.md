@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.9
+- Editor com transcrição integrada: busca na fala e clique no segmento para ir direto ao momento.
+- Editor posiciona o player no início do corte e permite pré-visualizar o render já gerado.
+- Sistema de notificações (toasts) para ações de corte, render e geração de cortes.
+
 ## 0.3.1
 - CI com testes automáticos em cada push/PR.
 - Smoke test do executável antes de publicar a release (upload → transcrição → render).

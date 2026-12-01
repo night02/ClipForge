@@ -9,22 +9,26 @@ import Clips from './pages/Clips'
 import Editor from './pages/Editor'
 import Lives from './pages/Lives'
 import SocialAccounts from './pages/SocialAccounts'
+import Toaster from './components/Toaster'
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/new" element={<NewProject />} />
-        <Route path="/videos" element={<Videos />} />
-        <Route path="/clips" element={<Clips />} />
-        <Route path="/batch" element={<BatchProcessing />} />
-        <Route path="/editor" element={<Editor />} />
-        <Route path="/lives" element={<Lives />} />
-        <Route path="/publish" element={<SocialAccounts />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/new" element={<NewProject />} />
+          <Route path="/videos" element={<Videos />} />
+          <Route path="/clips" element={<Clips />} />
+          <Route path="/batch" element={<BatchProcessing />} />
+          <Route path="/editor" element={<Editor />} />
+          <Route path="/lives" element={<Lives />} />
+          <Route path="/publish" element={<SocialAccounts />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+      <Toaster />
+    </>
   )
 }

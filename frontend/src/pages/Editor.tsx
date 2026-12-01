@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { Badge, Button, Card, CardHeader, Input, Select } from '../components/ui'
+import { toast } from '../lib/toast'
 
 export default function Editor() {
   const [clips, setClips] = useState<any[]>([])
@@ -13,6 +14,10 @@ export default function Editor() {
   const [trimStart, setTrimStart] = useState(0)
   const [trimEnd, setTrimEnd] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [transcript, setTranscript] = useState<any>(null)
+  const [transcriptLoading, setTranscriptLoading] = useState(false)
+  const [transcriptError, setTranscriptError] = useState<string | null>(null)
+  const [transcriptQuery, setTranscriptQuery] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
 
   async function load() {
@@ -30,15 +35,37 @@ export default function Editor() {
     setTrimEnd(clip.end_sec)
     setCurrentTime(0)
     setMsg(null)
+    setTranscript(null)
+    setTranscriptQuery('')
+    setTranscriptError(null)
+    setTranscriptLoading(true)
     try {
       if (clip.video_id) {
         const info = await api.getVideoInfo(clip.video_id)
         setVideoInfo(info)
+        const t = await api.getTranscript(clip.video_id)
+        setTranscript(t)
       }
-    } catch (e: any) { setErr(e.message) }
+    } catch (e: any) {
+      // Transcrição pode não existir ainda para o vídeo selecionado
+      setTranscriptError(e?.message || 'Transcrição indisponível')
+    } finally {
+      setTranscriptLoading(false)
+    }
   }
 
-  function togglePlay() {
+  const selectedId = selectedClip?.id ?? null
+
+  // Ao selecionar um corte, posiciona o player no início do corte (pré-visualização)
+  useEffect(() => {
+    if (!selectedClip) return
+    const v = videoRef.current
+    if (v) { v.currentTime = selectedClip.start_sec }
+    setCurrentTime(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
+
+  async function togglePlay() {
     const v = videoRef.current
     if (!v) return
     if (v.paused) { v.play(); setPlaying(true) }
@@ -58,11 +85,12 @@ export default function Editor() {
     try {
       await api.trimClip(selectedClip.id, trimStart, trimEnd)
       setMsg('Corte atualizado.')
+      toast.success('Corte atualizado.')
       await load()
       // Update selected clip
       const updated = (await api.getClips()).find((c: any) => c.id === selectedClip.id)
       if (updated) setSelectedClip(updated)
-    } catch (e: any) { setErr(e.message) }
+    } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao salvar trim') }
     finally { setSaving(false) }
   }
 
@@ -76,13 +104,23 @@ export default function Editor() {
     try {
       const r = await api.splitClip(selectedClip.id, splitTime)
       setMsg(`Corte dividido em 2 partes.`)
+      toast.success('Corte dividido em 2 partes.')
       await load()
       setSelectedClip(null)
-    } catch (e: any) { setErr(e.message) }
+    } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao dividir corte') }
   }
 
   const clipDuration = selectedClip ? selectedClip.end_sec - selectedClip.start_sec : 0
   const videoDuration = videoInfo?.duration_sec || 0
+  const previewSrc = selectedClip
+    ? selectedClip.output_path
+      ? `/api/media/file?path=${encodeURIComponent(selectedClip.output_path)}`
+      : api.getVideoStreamUrl(selectedClip.video_id)
+    : null
+
+  const filteredSegs = (transcript?.segments || []).filter(
+    (s: any) => !transcriptQuery || String(s.text || '').toLowerCase().includes(transcriptQuery.trim().toLowerCase())
+  )
 
   return (
     <div className="space-y-6">
@@ -120,15 +158,21 @@ export default function Editor() {
             {selectedClip ? (
               <>
                 <div className="relative bg-black rounded-xl overflow-hidden aspect-video">
-                  <video
-                    ref={videoRef}
-                    src={api.getVideoStreamUrl(selectedClip.video_id)}
-                    className="w-full h-full object-contain"
-                    onTimeUpdate={e => setCurrentTime((e.target as HTMLVideoElement).currentTime - selectedClip.start_sec)}
-                    onPlay={() => setPlaying(true)}
-                    onPause={() => setPlaying(false)}
-                    preload="metadata"
-                  />
+                  {previewSrc ? (
+                    <video
+                      key={selectedClip.id}
+                      ref={videoRef}
+                      src={previewSrc}
+                      className="w-full h-full object-contain"
+                      onTimeUpdate={e => setCurrentTime((e.target as HTMLVideoElement).currentTime - selectedClip.start_sec)}
+                      onPlay={() => setPlaying(true)}
+                      onPause={() => setPlaying(false)}
+                      preload="metadata"
+                    />
+                  ) : (
+                    <div className="w-full h-full grid place-items-center text-sm text-gray-500">Preview indisponível.</div>
+                  )}
+                  {selectedClip.output_path && <div className="absolute top-2 right-2"><Badge tone="ok">Renderizado</Badge></div>}
                   <div className="absolute bottom-2 left-2 text-xs text-white bg-black/60 px-2 py-1 rounded">
                     {currentTime.toFixed(2)}s / {clipDuration.toFixed(2)}s
                   </div>
@@ -172,6 +216,39 @@ export default function Editor() {
                     <span>{videoDuration.toFixed(1)}s</span>
                   </div>
                 </div>
+
+                {/* Transcript with search + click-to-seek */}
+                {transcriptLoading && (
+                  <div className="text-sm text-gray-400 py-6 text-center border border-dashed border-border/70 rounded-xl">Carregando transcrição...</div>
+                )}
+                {!transcriptLoading && transcriptError && (
+                  <div className="text-sm text-gray-400 py-6 text-center border border-dashed border-border/70 rounded-xl">Transcrição ainda não disponível para este vídeo.</div>
+                )}
+                {!transcriptLoading && !transcriptError && transcript?.segments?.length > 0 && (
+                  <div className="space-y-2">
+                    <Input
+                      aria-label="Buscar na transcrição"
+                      placeholder="Buscar fala..."
+                      value={transcriptQuery}
+                      onChange={e => setTranscriptQuery(e.target.value)}
+                      className="max-w-sm"
+                    />
+                    <div className="max-h-56 overflow-auto rounded-xl border border-border/60 bg-[#0B1222]/60 p-2 space-y-1">
+                      {filteredSegs.length === 0 && <div className="text-xs text-gray-400 p-2">Nenhum trecho encontrado.</div>}
+                      {filteredSegs.map((s: any) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => seekTo(s.start_sec)}
+                          className="w-full text-left px-2 py-1.5 rounded-lg border border-transparent hover:border-border/60 hover:bg-white/5 transition"
+                        >
+                          <span className="text-xs text-gray-400 mr-2">{s.start_sec.toFixed(1)}s</span>
+                          <span className="text-sm text-gray-200">{s.speaker ? `${s.speaker}: ` : ''}{s.text}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Trim controls */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
