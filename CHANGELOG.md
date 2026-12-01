@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.14
+- Fila de publicação: enfileirar clipes para redes sociais, publicar no YouTube via upload resumável, tentar novamente e cancelar.
+- Botão "Publicar" nos cortes renderizados com modal de seleção de conta.
+
 ## 0.3.13
 - Biblioteca de mídia: listagem visual de arquivos gerados com preview de vídeo/imagem/áudio e filtro por tipo.
 

@@ -21,10 +21,20 @@ export default function Clips() {
   const [presets, setPresets] = useState<any[]>([])
   const [newPresetName, setNewPresetName] = useState('')
   const [loading, setLoading] = useState(true)
+  const [accounts, setAccounts] = useState<any[]>([])
+  const [publishClip, setPublishClip] = useState<any>(null)
+  const [publishAccount, setPublishAccount] = useState<number | null>(null)
+  const [publishQueue, setPublishQueue] = useState<any[]>([])
+  const [publishBusy, setPublishBusy] = useState(false)
 
   async function load() {
-    try { setClips(await api.getClips()); setErr(null); setPresets(await api.getPresets()) }
-    catch (e: any) { setErr(e.message) }
+    try {
+      setClips(await api.getClips())
+      setErr(null)
+      setPresets(await api.getPresets())
+      setAccounts(await api.getSocialAccounts())
+      setPublishQueue(await api.getPublishQueue())
+    } catch (e: any) { setErr(e.message) }
     finally { setLoading(false) }
   }
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t) }, [])
@@ -167,11 +177,74 @@ export default function Clips() {
                   Baixar .ass
                 </Button>
                 {c.output_path && <a className="text-xs px-3 py-2 rounded-xl bg-white/5 border border-border/70 hover:bg-white/10" href={`/api/media/file?path=${encodeURIComponent(c.output_path)}`} target="_blank">Abrir vídeo</a>}
+                {c.output_path && <Button variant="ghost" className="text-xs" onClick={() => { setPublishClip(c); setPublishAccount(accounts[0]?.id ?? null) }}>Publicar</Button>}
               </div>
             </div>
           ))}
         </div>
       </Card>
+
+      <Card>
+        <CardHeader title="Fila de publicação" subtitle="Clipes enviados para redes sociais" />
+        <div className="p-4 space-y-2">
+          {publishQueue.length === 0 && <div className="text-sm text-gray-400">Nenhuma publicação na fila.</div>}
+          {publishQueue.map(q => (
+            <div key={q.id} className="flex items-center justify-between gap-3 p-2 rounded-xl border border-border/60 bg-white/[0.02]">
+              <div className="min-w-0">
+                <div className="text-sm text-white">#{q.id} • clip {q.clip_id} • {q.platform}</div>
+                <div className="text-xs text-gray-400 truncate">{q.published_url || q.error || q.status}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={q.status === 'published' ? 'ok' : q.status === 'failed' ? 'err' : 'default'}>{q.status}</Badge>
+                {q.status === 'failed' && <Button variant="ghost" className="text-xs" onClick={async () => { try { await api.retryPublish(q.id); await load(); toast.success('Reenfileirado.') } catch (e: any) { setErr(e.message) } }}>Tentar novamente</Button>}
+                {q.status !== 'published' && <Button variant="ghost" className="text-xs" onClick={async () => { try { await api.cancelPublish(q.id); await load() } catch (e: any) { setErr(e.message) } }}>Cancelar</Button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {publishClip && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" onClick={() => setPublishClip(null)}>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-[#0d1424] p-6" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold text-white">Publicar corte #{publishClip.id}</h3>
+            <p className="text-sm text-gray-400 mt-1">Selecione a conta de destino.</p>
+            <div className="mt-4">
+              <div className="text-sm text-gray-300 mb-1.5">Conta</div>
+              <Select value={publishAccount ?? ''} onChange={e => setPublishAccount(Number(e.target.value))} className="max-w-md">
+                {accounts.length === 0 && <option value="">Nenhuma conta conectada</option>}
+                {accounts.map(a => <option key={a.id} value={a.id}>{a.platform} • {a.account_name || a.id}</option>)}
+              </Select>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <Button variant="ghost" onClick={() => setPublishClip(null)}>Cancelar</Button>
+              <Button
+                disabled={!publishAccount || publishBusy}
+                onClick={async () => {
+                  if (!publishAccount) return
+                  setPublishBusy(true)
+                  try {
+                    const job = await api.queuePublish({ clip_id: publishClip.id, account_id: publishAccount })
+                    // Tenta publicar imediatamente (YouTube resumable upload)
+                    await api.runPublish(job.id)
+                    await load()
+                    toast.success('Publicação processada.')
+                    setPublishClip(null)
+                  } catch (e: any) {
+                    setErr(e.message)
+                    toast.error(e.message || 'Falha na publicação')
+                    await load()
+                  } finally {
+                    setPublishBusy(false)
+                  }
+                }}
+              >
+                {publishBusy ? 'Publicando...' : 'Publicar agora'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
