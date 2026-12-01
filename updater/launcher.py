@@ -87,7 +87,23 @@ def find_asset(release: dict) -> dict | None:
     return None
 
 
+def _kill_running_app() -> None:
+    """Stop a running app before replacing its files (Windows locks loaded exes)."""
+    if os.name != "nt":
+        return
+    try:
+        subprocess.run(
+            ["taskkill", "/IM", "ClipForge.exe", "/F"],
+            capture_output=True,
+            timeout=15,
+        )
+        time.sleep(1.5)
+    except Exception:
+        pass
+
+
 def install_release(zip_path: Path, version: str) -> Path:
+    _kill_running_app()
     app_root = base_dir() / "app"
     staging = base_dir() / "staging"
     backup = base_dir() / "backup"
