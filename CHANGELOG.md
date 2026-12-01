@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.21
+- Migrações com Alembic (configuração + migração inicial do schema).
+- Alembic adicionado às dependências.
+- Mais testes de frontend (toast).
+
 ## 0.3.20
 - Undo/redo no Editor (histórico de trim com atalhos de desfazer/refazer).
 
