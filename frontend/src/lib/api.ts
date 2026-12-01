@@ -22,6 +22,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => request<any>('/api/health'),
+  getWhatsNew: () => request<{ entries: { version: string; body: string }[] }>('/api/system/whats-new'),
+  getCrashReports: () => request<{ reports: { name: string; created_at: string }[] }>('/api/system/crash-reports'),
+  clearCrashReports: () => request<any>('/api/system/crash-reports', { method: 'DELETE' }),
   getProjects: () => request<any[]>('/api/projects'),
   createProject: (payload: any) => request<any>('/api/projects', { method: 'POST', body: JSON.stringify(payload) }),
   getVideos: (projectId?: number) => request<any[]>(`/api/videos${projectId ? `?project_id=${projectId}` : ''}`),

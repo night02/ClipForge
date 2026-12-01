@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import WhatsNew from './WhatsNew'
 import {
   LayoutDashboard, PlusSquare, Video, Scissors, Film, Radio, Share2, CalendarClock, Users, Library, Settings, Activity
 } from 'lucide-react'
@@ -64,6 +65,7 @@ export default function Layout() {
         <div className="p-6 md:p-8 max-w-[1600px] mx-auto">
           <Outlet />
         </div>
+        <WhatsNew />
       </main>
     </div>
   )

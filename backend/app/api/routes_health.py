@@ -24,6 +24,37 @@ def health():
     }
 
 
+@router.get("/system/whats-new")
+def whats_new():
+    """Return the most recent changelog entries bundled with the app."""
+    import sys
+    from pathlib import Path
+
+    candidates = []
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "CHANGELOG.md")
+    candidates.append(settings.root_dir / "CHANGELOG.md")
+    text = ""
+    for path in candidates:
+        try:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                break
+        except Exception:
+            continue
+    entries = []
+    for block in re.split(r"(?m)^##\s+", text)[1:]:
+        lines = block.strip().splitlines()
+        if not lines:
+            continue
+        entries.append({"version": lines[0].strip(), "body": "\n".join(lines[1:]).strip()})
+        if len(entries) >= 3:
+            break
+    return {"entries": entries}
+
+
 @router.get("/system/crash-reports")
 def crash_reports():
     return {"reports": list_crash_reports()}

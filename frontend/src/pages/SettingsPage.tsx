@@ -20,6 +20,7 @@ export default function SettingsPage() {
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [models, setModels] = useState<string[]>([])
+  const [reports, setReports] = useState<any[]>([])
 
   useEffect(() => {
     api.getAISettings().then(data => {
@@ -58,6 +59,20 @@ export default function SettingsPage() {
       setMsg(`Conexão IA OK: ${JSON.stringify(res.response).slice(0, 180)}`)
     } catch (e: any) { setErr(e.message) }
     finally { setLoading(false) }
+  }
+
+  async function loadReports() {
+    try { setReports((await api.getCrashReports()).reports || []) } catch { /* diagnóstico é opcional */ }
+  }
+
+  useEffect(() => { loadReports() }, [])
+
+  async function clearReports() {
+    try {
+      await api.clearCrashReports()
+      setReports([])
+      setMsg('Relatórios de erro locais removidos.')
+    } catch (e: any) { setErr(e.message) }
   }
 
   async function loadModels() {
@@ -165,6 +180,28 @@ export default function SettingsPage() {
             </div>
           )}
           <p className="text-xs text-gray-500">Observação: o modelo usado no OpenCode durante o desenvolvimento não é o provedor de IA do app. Configure aqui o provedor que o ClipForge usará em runtime.</p>
+        </div>
+      </Card>
+
+      <Card className="max-w-4xl">
+        <CardHeader
+          title="Diagnóstico"
+          subtitle="Relatórios de erro locais (nenhum dado é enviado pela rede)"
+          right={<Button variant="ghost" onClick={clearReports} disabled={!reports.length}>Limpar relatórios</Button>}
+        />
+        <div className="p-5 text-sm text-gray-300">
+          {reports.length === 0 ? (
+            <div className="text-gray-400">Nenhum relatório de erro. Logs em %LOCALAPPDATA%\ClipForge\logs.</div>
+          ) : (
+            <div className="space-y-2">
+              {reports.map(r => (
+                <div key={r.name} className="flex items-center justify-between rounded-xl border border-border/60 bg-white/[0.02] px-3 py-2">
+                  <span>{r.name}</span>
+                  <a className="text-accent hover:underline" href={`/api/system/crash-reports/${r.name}`} target="_blank">Abrir</a>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </Card>
     </div>

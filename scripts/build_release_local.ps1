@@ -16,6 +16,7 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --add-data "$root/backend;backend" `
   --add-data "$root/frontend/dist;frontend/dist" `
   --add-data "$root/VERSION;." `
+  --add-data "$root/CHANGELOG.md;." `
   --hidden-import uvicorn.logging `
   --hidden-import uvicorn.loops.auto `
   --hidden-import uvicorn.protocols.http.auto `
@@ -47,7 +48,8 @@ $stage = Join-Path $root 'package/ClipForge'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item dist/ClipForge/* $stage/ -Recurse -Force
-Copy-Item README.md,$VERSION,.env.example,instalar.bat,iniciar.bat $stage/ -ErrorAction SilentlyContinue
+$versionFile = Join-Path $root 'VERSION'
+Copy-Item README.md,CHANGELOG.md,$versionFile,.env.example,instalar.bat,iniciar.bat $stage/ -ErrorAction SilentlyContinue
 @('config','database','logs','storage/originals','storage/clips','storage/thumbnails','storage/audio','storage/projects','storage/temp') | ForEach-Object {
   New-Item -ItemType Directory -Force -Path (Join-Path $stage $_) | Out-Null
 }

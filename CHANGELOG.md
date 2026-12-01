@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.3.1
+- CI com testes automáticos em cada push/PR.
+- Smoke test do executável antes de publicar a release (upload → transcrição → render).
+- Logs com rotação, máscara de segredos e relatórios de erro locais.
+- Mensagens de erro acionáveis nos jobs.
+
+## 0.3.0
+- Conexões sociais com validação real via API (não apenas “token presente”).
+- OAuth com PKCE para YouTube, TikTok, Instagram e X, com renovação automática de token.
+- Chaves de API e tokens criptografados com DPAPI do Windows.
+- Cancelamento cooperativo de jobs em execução, incluindo FFmpeg.
+
+## 0.2.13
+- Atualização segura com o app aberto e inicialização em ~3s (build onedir).
+
+## 0.2.11
+- Correção da transcrição no executável: assets do faster-whisper e fallback de VAD.
+
+## 0.2.8
+- Seleção local de cortes sem chave de IA (transcrição ou energia de áudio).
+- Correção de legendas em caminhos com espaços.
