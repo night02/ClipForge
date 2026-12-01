@@ -59,14 +59,30 @@ def transcribe_video(
 
     try:
         model = WhisperModel(model_size, device=settings.whisper_device, compute_type=settings.whisper_compute_type)
-        segments_iter, info = model.transcribe(
-            str(media_path),
-            language=lang,
-            vad_filter=True,
-            word_timestamps=True,
-            beam_size=1,
-            condition_on_previous_text=False,
-        )
+        try:
+            segments_iter, info = model.transcribe(
+                str(media_path),
+                language=lang,
+                vad_filter=True,
+                word_timestamps=True,
+                beam_size=1,
+                condition_on_previous_text=False,
+            )
+        except Exception as vad_err:
+            # Some packaged builds ship without the Silero VAD assets. Retry without VAD
+            # instead of failing the whole transcription.
+            msg = str(vad_err).lower()
+            if "silero" in msg or "onnx" in msg or "vad" in msg or "no_suchfile" in msg:
+                segments_iter, info = model.transcribe(
+                    str(media_path),
+                    language=lang,
+                    vad_filter=False,
+                    word_timestamps=True,
+                    beam_size=1,
+                    condition_on_previous_text=False,
+                )
+            else:
+                raise
     except Exception as e:
         raise TranscriptionError(f"Falha na transcrição: {e}") from e
 

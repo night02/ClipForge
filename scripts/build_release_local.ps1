@@ -29,6 +29,14 @@ Write-Host '[2/4] Build ClipForgeServer.exe...'
   --collect-all webview `
   --collect-all sqlalchemy `
   --collect-all pydantic `
+  --collect-all faster_whisper `
+  --collect-all ctranslate2 `
+  --collect-all onnxruntime `
+  --collect-all av `
+  --collect-all tokenizers `
+  --collect-all huggingface_hub `
+  --hidden-import faster_whisper `
+  --hidden-import ctranslate2 `
   backend/desktop.py
 
 Write-Host '[3/4] Build ClipForgeLauncher.exe...'
