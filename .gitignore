@@ -57,6 +57,7 @@ database/test_clipforge.db
 # Build
 build/
 dist/
+package/
 *.spec.bak
 updater/dist/
 updater/build/
