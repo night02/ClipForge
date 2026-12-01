@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.10
+- Assistente de primeira execução (wizard) com boas-vindas, configuração de IA, ambiente e conclusão.
+- Assistente exibido automaticamente no dashboard até ser marcado como concluído na versão atual.
+
 ## 0.3.9
 - Editor com transcrição integrada: busca na fala e clique no segmento para ir direto ao momento.
 - Editor posiciona o player no início do corte e permite pré-visualizar o render já gerado.

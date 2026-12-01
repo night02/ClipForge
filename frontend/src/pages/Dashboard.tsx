@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { Card, CardHeader, StatCard, Badge } from '../components/ui'
+import Wizard from './Wizard'
 
 export default function Dashboard() {
   const [health, setHealth] = useState<any>(null)
   const [projects, setProjects] = useState<any[]>([])
   const [jobs, setJobs] = useState<any[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [showWizard, setShowWizard] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -24,11 +26,21 @@ export default function Dashboard() {
     return () => { mounted = false; clearInterval(t) }
   }, [])
 
+  // Primeira execução desta versão: exibe o assistente de configuração
+  useEffect(() => {
+    const v = health?.version ? String(health.version) : null
+    if (!v) return
+    const seen = localStorage.getItem('clipforge.wizardVersion')
+    if (seen !== v) setShowWizard(true)
+  }, [health?.version])
+
   const activeJobs = jobs.filter(j => ['queued', 'running', 'paused'].includes(j.status)).length
   const completedJobs = jobs.filter(j => j.status === 'completed').length
 
   return (
     <div className="space-y-6">
+      {showWizard && <Wizard onClose={() => setShowWizard(false)} />}
+
       <div>
         <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
         <p className="text-gray-400 mt-1">Visão geral do ClipForge e status do processamento local.</p>
