@@ -36,7 +36,7 @@ Section "Instalar"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ClipForge" "UninstallString" "$INSTDIR\uninstall.exe"
 SectionEnd
 
-Section "Desinstalar"
+Section "Uninstall"
   Delete "$INSTDIR\ClipForgeLauncher.exe"
   Delete "$INSTDIR\uninstall.exe"
   ; Remove only the managed app copy; keep database/, storage/ and logs/.
