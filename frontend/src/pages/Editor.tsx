@@ -71,6 +71,8 @@ export default function Editor() {
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedClip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const selectedId = selectedClip?.id ?? null
+
   // Ao selecionar um corte, posiciona o player no início do corte (pré-visualização)
   useEffect(() => {
     if (!selectedClip) return

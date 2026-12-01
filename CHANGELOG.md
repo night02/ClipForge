@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.19
+- Testes de frontend com Vitest + Testing Library (ErrorBoundary).
+- Novo script `npm test` / `npm run test:watch`.
+
 ## 0.3.18
 - React Error Boundary para recuperação de crashes de UI.
 - Render em lote de cortes pendentes na página de Cortes.
