@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.16
+- Correção no filtro de redação de logs: não quebra especificadores de formato (%d, %s) ao redigir argumentos.
+
 ## 0.3.15
 - Agendador em background processa publicações com data agendada automaticamente.
 

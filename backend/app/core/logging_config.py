@@ -39,9 +39,12 @@ def _redact(text: str) -> str:
 class RedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
-            record.msg = _redact(str(record.msg))
-            if record.args:
-                record.args = tuple(_redact(str(a)) for a in record.args)
+            try:
+                formatted = record.getMessage()
+            except Exception:
+                formatted = str(record.msg)
+            record.msg = _redact(formatted)
+            record.args = ()
             if record.exc_info:
                 record.exc_text = _redact("".join(traceback.format_exception(*record.exc_info)))
                 record.exc_info = None
