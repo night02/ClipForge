@@ -124,9 +124,13 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { $makensis = "C:\ProgramData\chocolatey\lib\nsis\tools\makensis.exe" }
+          if (-not (Test-Path $makensis)) { Write-Host "makensis.exe não encontrado"; exit 1 }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $makensis -Parent)
           $v = (Get-Content VERSION).Trim()
           cd installer
-          & makensis /DVERSION=$v ClipForge.nsi
+          & $makensis /DVERSION=$v ClipForge.nsi
 
       - name: Sign installer (optional)
         shell: pwsh
