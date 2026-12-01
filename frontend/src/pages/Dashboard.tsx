@@ -7,6 +7,8 @@ export default function Dashboard() {
   const [health, setHealth] = useState<any>(null)
   const [projects, setProjects] = useState<any[]>([])
   const [jobs, setJobs] = useState<any[]>([])
+  const [clips, setClips] = useState<any[]>([])
+  const [resources, setResources] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
   const [showWizard, setShowWizard] = useState(false)
 
@@ -14,9 +16,9 @@ export default function Dashboard() {
     let mounted = true
     async function load() {
       try {
-        const [h, p, j] = await Promise.all([api.health(), api.getProjects(), api.getJobs()])
+        const [h, p, j, c, r] = await Promise.all([api.health(), api.getProjects(), api.getJobs(), api.getClips(), api.getSystemResources()])
         if (!mounted) return
-        setHealth(h); setProjects(p); setJobs(j)
+        setHealth(h); setProjects(p); setJobs(j); setClips(c); setResources(r)
       } catch (e: any) {
         if (mounted) setError(e.message || 'Erro ao carregar dashboard')
       }
@@ -48,11 +50,17 @@ export default function Dashboard() {
 
       {error && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</div>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <StatCard label="Projetos" value={projects.length} hint="Total cadastrados" />
         <StatCard label="Processamentos ativos" value={activeJobs} hint="Fila / em execução" />
         <StatCard label="Jobs concluídos" value={completedJobs} hint="Histórico recente" />
+        <StatCard label="Clips gerados" value={clips.length} hint="Sugestões e renders" />
         <StatCard label="FFmpeg" value={health?.ffmpeg ? 'Disponível' : 'Ausente'} hint={health?.ffprobe ? 'FFprobe OK' : 'FFprobe indisponível'} />
+        <StatCard
+          label="Armazenamento"
+          value={resources?.storage ? `${resources.storage.used_gb} / ${resources.storage.total_gb} GB` : '—'}
+          hint={resources?.storage ? `${resources.storage.percent ?? 0}% usado` : 'Sem dados'}
+        />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
