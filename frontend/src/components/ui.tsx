@@ -52,3 +52,7 @@ export function Badge({ children, tone = 'default' }: { children: ReactNode; ton
   } as const
   return <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs border ${map[tone]}`}>{children}</span>
 }
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div className={`animate-pulse rounded-md bg-white/10 ${className}`} aria-hidden="true" />
+}

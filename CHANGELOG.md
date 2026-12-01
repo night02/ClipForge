@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.12
+- Presets de estilo: salvar, aplicar e remover combinações reutilizáveis de estilo/aspecto/resolução (backend + UI).
+- Correção: registro da rota de arquivos de mídia (thumbnails) restaurado.
+
 ## 0.3.11
 - Dashboard com métricas completas: projetos, jobs ativos/concluídos, clipes gerados e uso de armazenamento.
 

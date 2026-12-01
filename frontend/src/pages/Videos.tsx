@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { Badge, Button, Card, CardHeader } from '../components/ui'
+import { Badge, Button, Card, CardHeader, Skeleton } from '../components/ui'
 import { toast } from '../lib/toast'
 
 export default function Videos() {
@@ -9,12 +9,14 @@ export default function Videos() {
   const [jobs, setJobs] = useState<any[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busyProject, setBusyProject] = useState<number | null>(null)
+  const [loading, setLoading] = useState(true)
 
   async function load() {
     try {
       const [p, v, j] = await Promise.all([api.getProjects(), api.getVideos(), api.getJobs()])
       setProjects(p); setVideos(v); setJobs(j); setError(null)
     } catch (e: any) { setError(e.message) }
+    finally { setLoading(false) }
   }
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t) }, [])
 
@@ -34,6 +36,17 @@ export default function Videos() {
   for (const v of videos) {
     const arr = videosByProject.get(v.project_id) || []
     arr.push(v); videosByProject.set(v.project_id, arr)
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Card className="p-4 space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20" />)}
+        </Card>
+      </div>
+    )
   }
 
   return (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { Badge, Button, Card, CardHeader, Select } from '../components/ui'
+import { Badge, Button, Card, CardHeader, Select, Skeleton, Input } from '../components/ui'
 import { toast } from '../lib/toast'
 
 const STYLE_LABELS: Record<string, string> = {
@@ -18,10 +18,14 @@ export default function Clips() {
   const [styleByClip, setStyleByClip] = useState<Record<number, string>>({})
   const [defaultStyle, setDefaultStyle] = useState('viral')
   const [faceTracking, setFaceTracking] = useState<Record<number, boolean>>({})
+  const [presets, setPresets] = useState<any[]>([])
+  const [newPresetName, setNewPresetName] = useState('')
+  const [loading, setLoading] = useState(true)
 
   async function load() {
-    try { setClips(await api.getClips()); setErr(null) }
+    try { setClips(await api.getClips()); setErr(null); setPresets(await api.getPresets()) }
     catch (e: any) { setErr(e.message) }
+    finally { setLoading(false) }
   }
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t) }, [])
 
@@ -53,6 +57,17 @@ export default function Clips() {
     } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao exportar legenda') }
   }
 
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <Card className="p-4 space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20" />)}
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -67,6 +82,42 @@ export default function Clips() {
             {Object.entries(STYLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
           <span className="text-xs text-gray-500">Estilos: clássico, viral (amarelo), neon (roxo), minimalista, dinâmico</span>
+        </div>
+      </Card>
+
+      <Card className="max-w-3xl">
+        <CardHeader title="Presets de estilo" subtitle="Salve e reutilize combinações de estilo/aspecto" />
+        <div className="p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Input value={newPresetName} onChange={e => setNewPresetName(e.target.value)} placeholder="Nome do preset" className="max-w-xs" />
+            <Button variant="ghost" className="text-xs" onClick={async () => {
+              if (!newPresetName.trim()) { setErr('Informe um nome para o preset.'); return }
+              try {
+                await api.createPreset({ name: newPresetName, subtitle_style: defaultStyle, aspect: '9:16', resolution: '1080p', enable_face_tracking: false })
+                setNewPresetName('')
+                await load()
+                toast.success('Preset salvo.')
+              } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao salvar preset') }
+            }}>Salvar preset atual</Button>
+          </div>
+          {presets.length === 0 && <div className="text-sm text-gray-400">Nenhum preset salvo.</div>}
+          <div className="space-y-2">
+            {presets.map(p => (
+              <div key={p.id} className="flex items-center justify-between gap-3 p-2 rounded-xl border border-border/60 bg-white/[0.02]">
+                <div className="min-w-0">
+                  <div className="text-sm text-white font-medium truncate">{p.name}</div>
+                  <div className="text-xs text-gray-400">{p.subtitle_style || 'classic'} • {p.aspect} • {p.resolution}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" className="text-xs" onClick={() => { setDefaultStyle(p.subtitle_style || 'viral'); toast.info(`Preset "${p.name}" aplicado.`) }}>Aplicar</Button>
+                  <Button variant="ghost" className="text-xs" onClick={async () => {
+                    try { await api.deletePreset(p.id); await load(); toast.success('Preset removido.') }
+                    catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao remover preset') }
+                  }}>Remover</Button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </Card>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { Badge, Button, Card, CardHeader, Input, Select } from '../components/ui'
+import { Badge, Button, Card, CardHeader, Input, Select, Skeleton } from '../components/ui'
 import { toast } from '../lib/toast'
 
 export default function Editor() {
@@ -14,6 +14,7 @@ export default function Editor() {
   const [trimStart, setTrimStart] = useState(0)
   const [trimEnd, setTrimEnd] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [transcript, setTranscript] = useState<any>(null)
   const [transcriptLoading, setTranscriptLoading] = useState(false)
   const [transcriptError, setTranscriptError] = useState<string | null>(null)
@@ -26,6 +27,7 @@ export default function Editor() {
       setClips(c)
       setErr(null)
     } catch (e: any) { setErr(e.message) }
+    finally { setLoading(false) }
   }
   useEffect(() => { load() }, [])
 
@@ -137,8 +139,9 @@ export default function Editor() {
         <Card className="xl:col-span-1">
           <CardHeader title="Clipes" subtitle="Selecione para editar" />
           <div className="p-3 space-y-2 max-h-[500px] overflow-auto">
-            {clips.length === 0 && <div className="text-sm text-gray-400">Nenhum corte. Gere cortes primeiro.</div>}
-            {clips.filter(c => c.status !== 'split').map(c => (
+            {loading && Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14" />)}
+            {!loading && clips.length === 0 && <div className="text-sm text-gray-400">Nenhum corte. Gere cortes primeiro.</div>}
+            {!loading && clips.filter(c => c.status !== 'split').map(c => (
               <button
                 key={c.id}
                 onClick={() => selectClip(c)}

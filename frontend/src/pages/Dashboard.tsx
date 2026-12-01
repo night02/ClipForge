@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { Card, CardHeader, StatCard, Badge } from '../components/ui'
+import { Card, CardHeader, StatCard, Badge, Skeleton } from '../components/ui'
 import Wizard from './Wizard'
 
 export default function Dashboard() {
@@ -11,6 +11,7 @@ export default function Dashboard() {
   const [resources, setResources] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
   const [showWizard, setShowWizard] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let mounted = true
@@ -21,6 +22,8 @@ export default function Dashboard() {
         setHealth(h); setProjects(p); setJobs(j); setClips(c); setResources(r)
       } catch (e: any) {
         if (mounted) setError(e.message || 'Erro ao carregar dashboard')
+      } finally {
+        if (mounted) setLoading(false)
       }
     }
     load()
@@ -38,6 +41,19 @@ export default function Dashboard() {
 
   const activeJobs = jobs.filter(j => ['queued', 'running', 'paused'].includes(j.status)).length
   const completedJobs = jobs.filter(j => j.status === 'completed').length
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {showWizard && <Wizard onClose={() => setShowWizard(false)} />}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i} className="p-4"><Skeleton className="h-24" /></Card>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
