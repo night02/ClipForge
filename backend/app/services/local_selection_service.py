@@ -157,6 +157,7 @@ def suggest_clips_by_transcript(
             break
         end = start
         texts: list[str] = []
+        best: dict[str, Any] | None = None
         for j in range(i, n):
             seg = segs[j]
             if seg["start"] - start > max_dur:
@@ -164,10 +165,10 @@ def suggest_clips_by_transcript(
             end = seg["end"]
             texts.append(seg["text"])
             dur = end - start
-            if dur < min_dur:
-                continue
             if dur > max_dur:
                 break
+            if dur < min_dur:
+                continue
             text = " ".join(texts)
             score = _score_window_text(text, dur)
             # Bonus for starting right after a pause (natural sentence boundary).
@@ -175,16 +176,20 @@ def suggest_clips_by_transcript(
                 gap = segs[i]["start"] - segs[i - 1]["end"]
                 if gap >= 0.8:
                     score += 5.0
-            candidates.append({
-                "start_sec": round(start, 3),
-                "end_sec": round(min(end, video_duration), 3),
-                "title": _title_from_text(text),
-                "description": text[:2000],
-                "category": "local_transcript",
-                "rationale": "Seleção local: palavras-chave, perguntas, ênfase e ritmo de fala.",
-                "score": round(max(0.0, min(100.0, score)), 1),
-                "transcript_text": text[:4000],
-            })
+            score = round(max(0.0, min(100.0, score)), 1)
+            if best is None or score > best["score"]:
+                best = {
+                    "start_sec": round(start, 3),
+                    "end_sec": round(min(end, video_duration), 3),
+                    "title": _title_from_text(text),
+                    "description": text[:2000],
+                    "category": "local_transcript",
+                    "rationale": "Seleção local: palavras-chave, perguntas, ênfase e ritmo de fala.",
+                    "score": score,
+                    "transcript_text": text[:4000],
+                }
+        if best is not None:
+            candidates.append(best)
 
     return _dedupe(candidates)[:max_clips]
 
