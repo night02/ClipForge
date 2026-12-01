@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.23
+- Biblioteca de mídia: seleção múltipla, "selecionar todos", exclusão em lote.
+- Cortes: botão "Reproduzir" com player inline do vídeo renderizado.
+- Miniaturas com fallback visual quando falham ao carregar.
+
 ## 0.3.22
 - Mais testes de frontend (api smoke).
 

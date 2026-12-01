@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.core.config import settings
@@ -24,7 +24,20 @@ def get_media_file(path: str):
     return FileResponse(str(p))
 
 
-@router.get("/media/library")
+@router.delete("/media/file")
+def delete_media_file(path: str = Query(...)):
+    base = settings.resolved_storage_dir
+    try:
+        p = ensure_within(base, Path(path))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid path")
+    if not p.exists() or not p.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    try:
+        p.unlink()
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=f"Falha ao excluir: {e}")
+    return {"deleted": True, "path": path}
 def list_media_library():
     """Lista arquivos de mídia armazenados localmente."""
     base = settings.resolved_storage_dir

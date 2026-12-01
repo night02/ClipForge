@@ -27,6 +27,7 @@ export default function Clips() {
   const [publishQueue, setPublishQueue] = useState<any[]>([])
   const [publishBusy, setPublishBusy] = useState(false)
   const [publishSchedule, setPublishSchedule] = useState('')
+  const [previewClip, setPreviewClip] = useState<any>(null)
 
   async function load() {
     try {
@@ -160,7 +161,7 @@ export default function Clips() {
             <div key={c.id} className="p-4 rounded-xl border border-border/60 bg-white/[0.02] flex flex-col gap-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  {c.thumbnail_path && <img src={`/api/media/file?path=${encodeURIComponent(c.thumbnail_path)}`} alt="" className="w-20 h-12 rounded object-cover bg-white/5 shrink-0" />}
+                  {c.thumbnail_path && <img src={`/api/media/file?path=${encodeURIComponent(c.thumbnail_path)}`} alt="" className="w-20 h-12 rounded object-cover bg-white/5 shrink-0" onError={e => { (e.target as HTMLImageElement).style.opacity = '0.3' }} />}
                   <div className="min-w-0">
                   <div className="font-medium text-white truncate">{c.title} <span className="text-gray-500 text-xs">#{c.id}</span></div>
                   <div className="text-xs text-gray-400 mt-0.5">{c.start_sec?.toFixed?.(2)}s - {c.end_sec?.toFixed?.(2)}s • score {c.score ?? '-'} • {c.aspect}</div>
@@ -196,6 +197,7 @@ export default function Clips() {
                   Baixar .ass
                 </Button>
                 {c.output_path && <a className="text-xs px-3 py-2 rounded-xl bg-white/5 border border-border/70 hover:bg-white/10" href={`/api/media/file?path=${encodeURIComponent(c.output_path)}`} target="_blank">Abrir vídeo</a>}
+                {c.output_path && <Button variant="ghost" className="text-xs" onClick={() => setPreviewClip(c)}>Reproduzir</Button>}
                 {c.output_path && <Button variant="ghost" className="text-xs" onClick={() => { setPublishClip(c); setPublishAccount(accounts[0]?.id ?? null) }}>Publicar</Button>}
               </div>
             </div>
@@ -271,6 +273,20 @@ export default function Clips() {
               >
                 {publishBusy ? 'Publicando...' : 'Publicar agora'}
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewClip && previewClip.output_path && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" onClick={() => setPreviewClip(null)}>
+          <div className="w-full max-w-3xl rounded-2xl border border-border bg-[#0d1424] p-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="text-sm text-white truncate">{previewClip.title}</div>
+              <button onClick={() => setPreviewClip(null)} className="text-gray-400 hover:text-gray-200">✕</button>
+            </div>
+            <div className="aspect-video bg-black rounded-xl overflow-hidden">
+              <video src={`/api/media/file?path=${encodeURIComponent(previewClip.output_path)}`} controls className="w-full h-full" />
             </div>
           </div>
         </div>
