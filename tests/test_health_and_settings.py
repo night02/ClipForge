@@ -30,3 +30,9 @@ def test_ai_settings_masking(client):
     data2 = r2.json()
     assert data2["has_api_key"] is True
     assert "secret-key-123" not in str(data2)
+
+def test_ai_models_requires_configuration(client):
+    # Fresh DB has no AI provider configured -> actionable 400, not a crash.
+    r = client.get("/api/settings/ai/models")
+    assert r.status_code == 400
+    assert "Base URL" in r.json()["detail"] or "configurad" in r.json()["detail"].lower()

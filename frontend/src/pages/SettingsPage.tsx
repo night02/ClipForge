@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [models, setModels] = useState<string[]>([])
 
   useEffect(() => {
     api.getAISettings().then(data => {
@@ -59,6 +60,16 @@ export default function SettingsPage() {
     finally { setLoading(false) }
   }
 
+  async function loadModels() {
+    setLoading(true); setErr(null); setMsg(null)
+    try {
+      const res = await api.listAIModels()
+      setModels(res.models)
+      if (res.models.length === 0) setErr('O provedor não retornou modelos.')
+    } catch (e: any) { setErr(e.message) }
+    finally { setLoading(false) }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -67,7 +78,7 @@ export default function SettingsPage() {
       </div>
 
       <Card className="max-w-4xl">
-        <CardHeader title="Provedor de IA" subtitle="Configuração centralizada (DB local). Teste de conexão e listagem de modelos serão adicionados." />
+        <CardHeader title="Provedor de IA" subtitle="Configuração centralizada (DB local). Use Testar conexão e Listar modelos para validar." />
         <div className="p-5 space-y-4">
           {msg && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{msg}</div>}
           {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
@@ -108,7 +119,7 @@ export default function SettingsPage() {
                   {[
                     { id: 'beam-free', label: 'Beam Free' },
                     { id: 'flint-40b-free', label: 'Flint 40B Free' },
-                    { id: 'big-pickle', label: 'Bickle Pickle' },
+                    { id: 'big-pickle', label: 'Big Pickle' },
                   ].map(m => (
                     <button
                       key={m.id}
@@ -134,8 +145,25 @@ export default function SettingsPage() {
           <div className="flex gap-3 pt-2">
             <Button onClick={save} disabled={loading}>{loading ? 'Salvando...' : 'Salvar'}</Button>
             <Button variant="ghost" onClick={testConnection} disabled={loading}>Testar conexão</Button>
-            <Button variant="ghost" disabled title="Listagem de modelos depende do provedor; será adicionada">Listar modelos</Button>
+            <Button variant="ghost" onClick={loadModels} disabled={loading}>Listar modelos</Button>
           </div>
+          {models.length > 0 && (
+            <div className="rounded-xl border border-border/70 bg-white/5 p-3">
+              <div className="text-xs text-gray-500 mb-2">{models.length} modelos disponíveis — clique para usar:</div>
+              <div className="flex flex-wrap gap-2 max-h-48 overflow-auto">
+                {models.map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setForm({ ...form, model: m })}
+                    className={`text-xs px-2.5 py-1 rounded-lg border transition ${form.model === m ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-white/5 border-border/70 text-gray-300 hover:bg-white/10'}`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="text-xs text-gray-500">Observação: o modelo usado no OpenCode durante o desenvolvimento não é o provedor de IA do app. Configure aqui o provedor que o ClipForge usará em runtime.</p>
         </div>
       </Card>

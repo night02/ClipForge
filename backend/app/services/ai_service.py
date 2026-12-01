@@ -48,6 +48,41 @@ def _headers(cfg: AIProviderConfig) -> dict[str, str]:
     return h
 
 
+def list_models(cfg: AIProviderConfig) -> list[str]:
+    """List model IDs from the provider's /models endpoint."""
+    chat_url = _build_chat_url(cfg)
+    if chat_url.endswith("/chat/completions"):
+        url = chat_url[: -len("/chat/completions")] + "/models"
+    else:
+        url = chat_url.rstrip("/") + "/models"
+
+    with httpx.Client(timeout=min(cfg.timeout or 30, 60)) as client:
+        resp = client.get(url, headers=_headers(cfg))
+    if resp.status_code >= 400:
+        raise AIServiceError(f"Erro ao listar modelos ({resp.status_code}): {resp.text[:500]}")
+
+    try:
+        data = resp.json()
+    except Exception as e:
+        raise AIServiceError(f"Resposta inválida ao listar modelos: {resp.text[:300]}") from e
+
+    items = data.get("data") if isinstance(data, dict) else data
+    if items is None and isinstance(data, dict):
+        items = data.get("models")
+    if not isinstance(items, list):
+        raise AIServiceError("O provedor não retornou uma lista de modelos.")
+
+    ids: list[str] = []
+    for it in items:
+        if isinstance(it, dict):
+            mid = it.get("id") or it.get("name") or it.get("model")
+        else:
+            mid = it
+        if mid:
+            ids.append(str(mid))
+    return sorted(set(ids))
+
+
 def _extract_json(text: str) -> Any:
     text = text.strip()
     if text.startswith("```"):
@@ -75,12 +110,38 @@ def _extract_json(text: str) -> Any:
     raise AIServiceError("Resposta da IA não é JSON válido.")
 
 
+def _model_candidates(cfg: AIProviderConfig) -> list[str]:
+    """OpenCode Zen accepts either bare or prefixed model IDs; try both."""
+    model = cfg.model
+    if cfg.provider != "opencode-zen":
+        return [model]
+    if model.startswith("opencode/"):
+        return [model, model.split("/", 1)[1]]
+    if "/" not in model:
+        return [model, "opencode/" + model]
+    return [model]
+
+
 def chat_completion_json(cfg: AIProviderConfig, system: str, user: str) -> Any:
     if not cfg.model:
         raise AIServiceError("Modelo de IA não configurado.")
+    last_error: str | None = None
+    for model in _model_candidates(cfg):
+        try:
+            return _chat_completion_json_once(cfg, system, user, model)
+        except AIServiceError as e:
+            last_error = str(e)
+            # Only try the alternate model ID when the failure looks model-related.
+            low = last_error.lower()
+            if not ("model" in low and ("not found" in low or "invalid" in low or "404" in low or "does not exist" in low)):
+                raise
+    raise AIServiceError(last_error or "Falha ao chamar a IA.")
+
+
+def _chat_completion_json_once(cfg: AIProviderConfig, system: str, user: str, model: str) -> Any:
     url = _build_chat_url(cfg)
     body: dict[str, Any] = {
-        "model": cfg.model,
+        "model": model,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
