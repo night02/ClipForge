@@ -11,7 +11,7 @@ npm.cmd run build
 Pop-Location
 
 Write-Host '[2/4] Build ClipForgeServer.exe...'
-& $py -m PyInstaller --noconfirm --clean --onefile --name ClipForge `
+& $py -m PyInstaller --noconfirm --clean --onedir --name ClipForge `
   --paths "$root/backend" `
   --add-data "$root/backend;backend" `
   --add-data "$root/frontend/dist;frontend/dist" `
@@ -46,7 +46,7 @@ Write-Host '[4/4] Empacotar zip...'
 $stage = Join-Path $root 'package/ClipForge'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item dist/ClipForge.exe $stage/
+Copy-Item dist/ClipForge/* $stage/ -Recurse -Force
 Copy-Item README.md,$VERSION,.env.example,instalar.bat,iniciar.bat $stage/ -ErrorAction SilentlyContinue
 @('config','database','logs','storage/originals','storage/clips','storage/thumbnails','storage/audio','storage/projects','storage/temp') | ForEach-Object {
   New-Item -ItemType Directory -Force -Path (Join-Path $stage $_) | Out-Null

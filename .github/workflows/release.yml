@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           $root = Resolve-Path .
-          pyinstaller --noconfirm --clean --onefile --name ClipForge `
+          pyinstaller --noconfirm --clean --onedir --name ClipForge `
             --paths "$root/backend" `
             --add-data "$root/backend;backend" `
             --add-data "$root/frontend/dist;frontend/dist" `
@@ -80,7 +80,7 @@ jobs:
           $v = (Get-Content VERSION).Trim()
           $stage = "package/ClipForge"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item dist/ClipForge.exe $stage/
+          Copy-Item dist/ClipForge/* $stage/ -Recurse -Force
           Copy-Item iniciar.bat $stage/ -ErrorAction SilentlyContinue
           Copy-Item instalar.bat $stage/ -ErrorAction SilentlyContinue
           Copy-Item README.md $stage/
