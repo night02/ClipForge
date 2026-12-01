@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 # Patch av.open to ignore metadata_errors kwarg (incompatibility between av 19.0.2 and faster-whisper 1.1.0)
 try:
@@ -33,7 +33,14 @@ def get_video_transcript(db: Session, video_id: int) -> Transcript | None:
     return db.query(Transcript).filter(Transcript.video_id == video_id).first()
 
 
-def transcribe_video(db: Session, video: VideoAsset, *, language: str | None = None, model_size: str | None = None) -> Transcript:
+def transcribe_video(
+    db: Session,
+    video: VideoAsset,
+    *,
+    language: str | None = None,
+    model_size: str | None = None,
+    progress_cb: Callable[[float], None] | None = None,
+) -> Transcript:
     existing = get_video_transcript(db, video.id)
     if existing and existing.segments:
         return existing
@@ -78,6 +85,7 @@ def transcribe_video(db: Session, video: VideoAsset, *, language: str | None = N
     db.flush()
 
     full_parts: list[str] = []
+    total_dur = float(video.duration_sec or 0.0)
     for seg in segments_iter:
         text = (seg.text or "").strip()
         if not text:
@@ -98,6 +106,12 @@ def transcribe_video(db: Session, video: VideoAsset, *, language: str | None = N
             words_json=json.dumps(words, ensure_ascii=False),
         ))
         full_parts.append(text)
+
+        if progress_cb is not None and total_dur > 0:
+            try:
+                progress_cb(min(1.0, float(seg.end) / total_dur))
+            except Exception:
+                pass
 
     transcript.text = "\n".join(full_parts)
     db.commit()
@@ -148,7 +162,7 @@ def apply_diarization(db: Session, transcript: Transcript, audio_path: str | Non
     return transcript
 
 
-def transcript_to_prompt_payload(transcript: Transcript, max_segments: int = 300) -> dict[str, Any]:
+def transcript_to_prompt_payload(transcript: Transcript, max_segments: int = 2000) -> dict[str, Any]:
     segs = transcript.segments[:max_segments]
     return {
         "language": transcript.language,

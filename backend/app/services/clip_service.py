@@ -21,8 +21,8 @@ class ClipRenderError(RuntimeError):
     pass
 
 
-def _run(cmd: list[str], timeout: int = 600) -> None:
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+def _run(cmd: list[str], timeout: int = 600, cwd: str | None = None) -> None:
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
     if p.returncode != 0:
         raise ClipRenderError((p.stderr or p.stdout or "ffmpeg failed")[-2000:])
 
@@ -71,20 +71,23 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
 
     # Generate ASS subtitle file and burn in if transcript exists and style is valid
     ass_path = None
+    ffmpeg_cwd = None
     if subtitle_style and subtitle_style in STYLES:
         try:
             ass_path = generate_ass_for_clip(
                 db, clip, style_name=subtitle_style, width=target_w, height=target_h,
                 output_dir=settings.resolved_storage_dir / "temp",
             )
-            # Escape path for FFmpeg filter (use forward slashes, escape colons)
-            ass_escaped = str(ass_path).replace("\\", "/").replace(":", "\\\\:")
-            vf = vf + f",subtitles='{ass_escaped}'"
+            # Run FFmpeg from the ASS folder and reference only the file name.
+            # This avoids all escaping problems with spaces / drive letters on Windows.
+            ffmpeg_cwd = str(ass_path.parent)
+            vf = vf + f",subtitles={ass_path.name}"
         except Exception as e:
             # Don't fail render if subtitles fail; log and continue
             import logging
             logging.getLogger("clipforge").warning("Subtitle generation failed: %s", e)
             ass_path = None
+            ffmpeg_cwd = None
 
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -97,7 +100,7 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         "-movflags", "+faststart",
         str(out_path),
     ]
-    _run(cmd, timeout=900)
+    _run(cmd, timeout=900, cwd=ffmpeg_cwd)
 
     # Clean up temp ASS file
     if ass_path is not None:

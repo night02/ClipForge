@@ -15,19 +15,15 @@ from app.models.video import VideoAsset
 
 def analyze_audio_intensity(audio_path: str | Path, chunk_duration: float = 5.0) -> list[dict[str, Any]]:
     """Analyze audio intensity in chunks. Returns list of {start, end, rms, peak}."""
-    try:
-        import soundfile as sf
-    except ImportError:
+    from app.services.local_selection_service import read_audio_pcm
+
+    sample_rate = 16000
+    data = read_audio_pcm(audio_path, sample_rate=sample_rate)
+    if data is None or data.size == 0:
         return []
 
-    try:
-        data, sr = sf.read(str(audio_path))
-        if data.ndim > 1:
-            data = data[:, 0]
-    except Exception:
-        return []
-
-    chunk_samples = int(chunk_duration * sr)
+    chunk_samples = max(1, int(chunk_duration * sample_rate))
+    total_sec = len(data) / sample_rate
     results = []
     for i in range(0, len(data), chunk_samples):
         chunk = data[i:i + chunk_samples]
@@ -36,8 +32,8 @@ def analyze_audio_intensity(audio_path: str | Path, chunk_duration: float = 5.0)
         rms = float(np.sqrt(np.mean(chunk ** 2)))
         peak = float(np.max(np.abs(chunk)))
         results.append({
-            "start": round(i / sr, 2),
-            "end": round(min((i + len(chunk)) / sr, len(data) / sr), 2),
+            "start": round(i / sample_rate, 2),
+            "end": round(min((i + len(chunk)) / sample_rate, total_sec), 2),
             "rms": round(rms, 4),
             "peak": round(peak, 4),
         })

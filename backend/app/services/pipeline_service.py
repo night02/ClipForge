@@ -9,6 +9,7 @@ from app.models.project import Project
 from app.models.video import VideoAsset
 from app.services import clip_service, job_service
 from app.services.ai_service import AIServiceError, suggest_clips
+from app.services.local_selection_service import suggest_clips_local
 from app.services.settings_service import get_ai_config
 from app.services.transcription_service import TranscriptionError, transcribe_video, transcript_to_prompt_payload
 
@@ -44,24 +45,74 @@ def run_generate_clips(db: Session, job_id: int) -> None:
         aspect = payload.get("aspect") or project.target_aspect or "9:16"
 
         job_service.update_job(db, job_id, stage="transcribing", message="Transcrevendo áudio/vídeo", progress=0.1)
-        transcript = transcribe_video(db, video, language=project.language)
 
-        job_service.update_job(db, job_id, stage="analyzing", message="Analisando momentos com IA", progress=0.45)
+        import time as _time
+
+        _last = {"t": 0.0}
+
+        def _progress(fraction: float) -> None:
+            now = _time.monotonic()
+            if now - _last["t"] < 5.0:
+                return
+            _last["t"] = now
+            pct = min(99, int(fraction * 100))
+            job_service.update_job(
+                db, job_id, stage="transcribing",
+                message=f"Transcrevendo áudio/vídeo ({pct}%)",
+                progress=0.1 + 0.35 * max(0.0, min(1.0, fraction)),
+            )
+
+        transcript = transcribe_video(db, video, language=project.language, progress_cb=_progress)
+
+        job_service.update_job(db, job_id, stage="analyzing", message="Analisando momentos do vídeo", progress=0.45)
         ai_cfg = get_ai_config(db)
-        if not ai_cfg.model or not (ai_cfg.base_url or ai_cfg.provider in {"openai","groq","openrouter","ollama"}):
-            # Graceful failure: no AI configured
-            raise PipelineError("Provedor/modelo de IA não configurado. Configure em Configurações > IA.")
-
-        suggestions = suggest_clips(
-            ai_cfg,
-            transcript_payload=transcript_to_prompt_payload(transcript),
-            video_duration=float(video.duration_sec or 0.0),
-            max_clips=max_clips,
-            min_dur=min_dur,
-            max_dur=max_dur,
+        ai_ready = bool(ai_cfg.model) and bool(
+            ai_cfg.base_url or ai_cfg.provider in {"openai", "groq", "openrouter", "ollama", "opencode-zen", "gemini"}
         )
+
+        suggestions = []
+        selection_mode = "local"
+        if ai_ready:
+            try:
+                job_service.update_job(db, job_id, stage="analyzing", message="Analisando momentos com IA", progress=0.45)
+                suggestions = suggest_clips(
+                    ai_cfg,
+                    transcript_payload=transcript_to_prompt_payload(transcript),
+                    video_duration=float(video.duration_sec or 0.0),
+                    max_clips=max_clips,
+                    min_dur=min_dur,
+                    max_dur=max_dur,
+                )
+                selection_mode = "ai"
+            except AIServiceError as e:
+                logger.warning("AI selection failed, falling back to local analysis: %s", e)
+                job_service.update_job(
+                    db, job_id, stage="analyzing",
+                    message="IA falhou; usando análise local (transcrição + energia de áudio)",
+                    progress=0.5,
+                )
+
         if not suggestions:
-            raise PipelineError("A IA não retornou cortes válidos para este vídeo.")
+            job_service.update_job(
+                db, job_id, stage="analyzing",
+                message="IA não configurada; selecionando cortes localmente (transcrição + energia de áudio)",
+                progress=0.5,
+            )
+            suggestions = suggest_clips_local(
+                transcript,
+                video.stored_path,
+                video_duration=float(video.duration_sec or 0.0),
+                max_clips=max_clips,
+                min_dur=min_dur,
+                max_dur=max_dur,
+            )
+            selection_mode = "local"
+
+        if not suggestions:
+            raise PipelineError(
+                "Não foi possível selecionar cortes automaticamente. "
+                "Verifique se o vídeo tem áudio e tente novamente, ou configure uma IA em Configurações > IA."
+            )
 
         job_service.update_job(db, job_id, stage="creating_clips", message="Criando cortes sugeridos", progress=0.7)
         clips = clip_service.create_clips_from_suggestions(db, project_id=project.id, video_id=video.id, suggestions=suggestions, aspect=aspect)
@@ -78,7 +129,13 @@ def run_generate_clips(db: Session, job_id: int) -> None:
                 # keep suggestions but mark job partial failure? better complete with warning
                 job_service.update_job(db, job_id, message=f"Cortes sugeridos criados, mas render falhou: {e}")
 
-        job_service.mark_completed(db, job_id, message=f"{len(clips)} cortes sugeridos; {len(rendered)} renderizados.", result={"clip_ids": [c.id for c in clips], "rendered_clip_ids": rendered})
+        mode_label = "IA" if selection_mode == "ai" else "análise local"
+        job_service.mark_completed(
+            db,
+            job_id,
+            message=f"{len(clips)} cortes sugeridos ({mode_label}); {len(rendered)} renderizados.",
+            result={"clip_ids": [c.id for c in clips], "rendered_clip_ids": rendered, "selection_mode": selection_mode},
+        )
     except (PipelineError, TranscriptionError, AIServiceError) as e:
         logger.warning("Pipeline job %s failed: %s", job_id, e)
         job_service.mark_failed(db, job_id, str(e))

@@ -55,8 +55,9 @@ def render_clip_endpoint(clip_id: int, payload: dict | None = None, db: Session 
     aspect = payload.get("aspect") or clip.aspect or "9:16"
     resolution = payload.get("resolution") or "1080p"
     subtitle_style = payload.get("subtitle_style") or clip.subtitle_style or "classic"
+    enable_face_tracking = bool(payload.get("enable_face_tracking", False))
     try:
-        clip = render_clip(db, clip, aspect=aspect, resolution=resolution, subtitle_style=subtitle_style)
+        clip = render_clip(db, clip, aspect=aspect, resolution=resolution, subtitle_style=subtitle_style, enable_face_tracking=enable_face_tracking)
     except ClipRenderError as e:
         clip.status = "failed"
         db.commit()
