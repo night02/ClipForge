@@ -95,9 +95,18 @@ export default function SocialAccounts() {
     setErr(null); setMsg(null)
     try {
       const r = await api.getOAuthUrl(oauthPlatform)
-      const win = window.open(r.url, '_blank')
-      if (!win) setMsg('Pop-up bloqueado. Abra este link manualmente: ' + r.url)
-      else setMsg('Janela de autorização aberta. Volte ao ClipForge após autorizar.')
+      const win = window.open(r.url, '_blank', 'width=600,height=700')
+      if (!win) { setMsg('Pop-up bloqueado. Abra este link manualmente: ' + r.url); return }
+      setMsg('Janela de autorização aberta. Volte ao ClipForge após autorizar.')
+      // Poll until popup closes, then refresh accounts
+      const timer = setInterval(() => {
+        if (win.closed) {
+          clearInterval(timer)
+          load()
+          setMsg(`Autorização concluída. Contas atualizadas.`)
+        }
+      }, 1000)
+      setTimeout(() => clearInterval(timer), 300000)
     } catch (e: any) { setErr(e.message) }
   }
 

@@ -56,7 +56,20 @@ export default function Editor() {
     }
   }
 
-  const selectedId = selectedClip?.id ?? null
+  // Atalhos de teclado: Espaço = play/pause, setas = seek
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!selectedClip) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+      if (e.code === 'Space') { e.preventDefault(); togglePlay() }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); seekTo(Math.max(selectedClip.start_sec, (videoRef.current?.currentTime || selectedClip.start_sec) - 5)) }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); seekTo(Math.min(selectedClip.end_sec, (videoRef.current?.currentTime || selectedClip.start_sec) + 5)) }
+      else if (e.code === 'Home') { e.preventDefault(); seekTo(selectedClip.start_sec) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedClip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ao selecionar um corte, posiciona o player no início do corte (pré-visualização)
   useEffect(() => {

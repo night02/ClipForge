@@ -26,6 +26,7 @@ export default function Clips() {
   const [publishAccount, setPublishAccount] = useState<number | null>(null)
   const [publishQueue, setPublishQueue] = useState<any[]>([])
   const [publishBusy, setPublishBusy] = useState(false)
+  const [publishSchedule, setPublishSchedule] = useState('')
 
   async function load() {
     try {
@@ -50,6 +51,24 @@ export default function Clips() {
     }
     catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha no render') }
     finally { setBusy(null) }
+  }
+
+  async function renderAll() {
+    const targets = clips.filter(c => c.status !== 'ready' && c.status !== 'rendering')
+    if (targets.length === 0) { toast.info('Nenhum corte pendente para renderizar.'); return }
+    setErr(null)
+    for (const c of targets) {
+      try {
+        const style = styleByClip[c.id] || defaultStyle
+        const ft = faceTracking[c.id] || false
+        await api.renderClip(c.id, { subtitle_style: style, resolution: '1080p', enable_face_tracking: ft })
+      } catch (e: any) {
+        setErr(e.message || `Falha no corte #${c.id}`)
+        toast.error(e.message || `Falha no corte #${c.id}`)
+      }
+    }
+    await load()
+    toast.success(`${targets.length} corte(s) processado(s).`)
   }
 
   async function previewSubtitles(id: number) {
@@ -134,7 +153,7 @@ export default function Clips() {
       {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
 
       <Card>
-        <CardHeader title="Clipes" subtitle="Sugestões, status, legendas e exportação" />
+        <CardHeader title="Clipes" subtitle="Sugestões, status, legendas e exportação" right={<Button variant="ghost" className="text-xs" onClick={renderAll}>Renderizar todos pendentes</Button>} />
         <div className="p-4 space-y-3">
           {clips.length === 0 && <div className="text-sm text-gray-400">Nenhum corte ainda. Crie um projeto, importe vídeo e gere cortes.</div>}
           {clips.map(c => (
@@ -216,6 +235,11 @@ export default function Clips() {
                 {accounts.map(a => <option key={a.id} value={a.id}>{a.platform} • {a.account_name || a.id}</option>)}
               </Select>
             </div>
+            <div className="mt-4">
+              <div className="text-sm text-gray-300 mb-1.5">Agendar para (opcional)</div>
+              <Input type="datetime-local" value={publishSchedule} onChange={e => setPublishSchedule(e.target.value)} className="max-w-md" />
+              <p className="text-xs text-gray-500 mt-1">Deixe vazio para publicar agora.</p>
+            </div>
             <div className="mt-4 flex items-center justify-between gap-3">
               <Button variant="ghost" onClick={() => setPublishClip(null)}>Cancelar</Button>
               <Button
@@ -224,12 +248,18 @@ export default function Clips() {
                   if (!publishAccount) return
                   setPublishBusy(true)
                   try {
-                    const job = await api.queuePublish({ clip_id: publishClip.id, account_id: publishAccount })
-                    // Tenta publicar imediatamente (YouTube resumable upload)
-                    await api.runPublish(job.id)
+                    const payload: any = { clip_id: publishClip.id, account_id: publishAccount }
+                    if (publishSchedule) payload.scheduled_at = new Date(publishSchedule).toISOString()
+                    const job = await api.queuePublish(payload)
+                    if (!publishSchedule) {
+                      await api.runPublish(job.id)
+                      toast.success('Publicação processada.')
+                    } else {
+                      toast.success('Publicação agendada.')
+                    }
                     await load()
-                    toast.success('Publicação processada.')
                     setPublishClip(null)
+                    setPublishSchedule('')
                   } catch (e: any) {
                     setErr(e.message)
                     toast.error(e.message || 'Falha na publicação')

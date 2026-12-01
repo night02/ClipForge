@@ -32,8 +32,8 @@ O workflow `.github/workflows/release.yml` builda no Windows e publica:
 
 Para publicar nova versão:
 ```bat
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.3.18
+git push origin v0.3.18
 ```
 
 ### Assinatura digital (opcional, recomendado)

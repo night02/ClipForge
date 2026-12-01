@@ -1,5 +1,6 @@
 import { Route, Routes, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import ErrorBoundary from './components/ErrorBoundary'
 import Dashboard from './pages/Dashboard'
 import NewProject from './pages/NewProject'
 import Videos from './pages/Videos'
@@ -16,7 +17,8 @@ import Toaster from './components/Toaster'
 export default function App() {
   return (
     <>
-      <Routes>
+      <ErrorBoundary>
+        <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/new" element={<NewProject />} />
@@ -32,6 +34,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      </ErrorBoundary>
       <Toaster />
     </>
   )

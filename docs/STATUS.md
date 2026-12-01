@@ -1,60 +1,32 @@
-# ClipForge - Status de Implementação (MVP inicial)
+# ClipForge - Status de Implementação
 
-Data: 2026-11-30
+Data: 2026-12-01
+Versão atual: 0.3.17
 
-## Implementado (funcional neste workspace)
+## Implementado (funcional)
 
-- **Estrutura base do projeto** em `ClipForge/` com backend/frontend/storage/database/tests/scripts/config.
-- **Backend FastAPI** com SQLite/SQLAlchemy, CORS, lifespan, serving do frontend buildado (`frontend/dist`).
-- **Configuração centralizada** em `backend/app/core/config.py` (nome do app, host/porta, storage, DB, CORS, defaults IA/whisper).
-- **Modelos DB**: Project, VideoAsset, Job, Clip, Transcript/TranscriptSegment, Setting.
-- **API implementada**:
-  - `GET /api/health`
-  - `GET/PUT /api/settings/ai` (API key mascarada na resposta)
-  - `POST /api/settings/ai/test` (testa conexão com provedor configurado)
-  - `GET/POST /api/projects`
-  - `GET /api/videos`, `POST /api/videos/upload` (valida extensão, salva, ffprobe)
-  - `GET /api/videos/{id}/transcript`
-  - `GET/POST /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/generate-clips`, `POST /api/jobs/{id}/cancel` (cancelamento cooperativo limitado)
-  - `GET/PATCH /api/clips`, `POST /api/clips/{id}/render`
-  - `GET /api/media/file?path=...` (restrito ao storage)
-- **Pipeline MVP real** (`generate_clips`): transcreve com Faster-Whisper (cache por vídeo), chama IA configurável para sugerir cortes em JSON validado (timestamps dentro da duração), cria clips no DB e renderiza o primeiro corte via FFmpeg (crop central por aspect ratio). Outros cortes ficam como `suggested` e podem ser renderizados sob demanda.
-- **Frontend React+TS+Vite+Tailwind** com tema escuro premium, sidebar completa, Dashboard, Novo projeto (upload), Meus vídeos (lista vídeos/jobs, dispara geração), Cortes gerados (listar/renderizar/abrir arquivo), Configurações IA (salvar/testar; chave mascarada), placeholders honestos para módulos avançados.
-- **Scripts Windows**: `instalar.bat`, `iniciar.bat` (localhost:8765).
-- **Testes automatizados**: health, settings masking, criação projeto+upload com ffprobe, rejeição de extensão inválida. Todos passando.
+- **Desktop app (PyWebView)** com auto-updater (launcher) e instalador NSIS.
+- **Backend FastAPI** com SQLite/SQLAlchemy, CORS, lifespan, serving do frontend buildado.
+- **Configuração centralizada** em `backend/app/core/config.py`.
+- **Modelos DB**: Project, VideoAsset, Job, Clip, Transcript/TranscriptSegment, Setting, SocialAccount, Batch, LiveSession, Preset, PublishJob.
+- **API**: health, settings/ai, projects, videos (upload, URL import), transcripts (diarização), jobs (geração de cortes, cancelamento cooperativo), clips (render, trim, split, frames, subtítulos), editor (stream com range, info), media (arquivo, biblioteca), social (contas, OAuth/PKCE, refresh, teste), batch, live, face, subtitles, presets, publish (fila, run, retry, cancel), system (resources, crash-reports, whats-new).
+- **Pipeline**: transcrição Faster-Whisper (cache, VAD fallback), IA configurável (OpenAI/Gemini/Groq/OpenRouter/Ollama/OpenCode Zen/custom) ou seleção local offline (transcrição + energia de áudio via PCM), render FFmpeg com legendas ASS, face tracking.
+- **Frontend React+TS+Vite+Tailwind** dark premium, PT-BR: Dashboard (métricas), Novo projeto, Meus vídeos, Cortes gerados (render, presets, publicação), Editor (player, timeline, trim, split, transcrição com busca/click-to-seek, preview), Biblioteca de mídia, Processamento em lote, Lives, Publicações (contas + OAuth + fila), Configurações (IA, diagnóstico, whats-new), Assistente de primeira execução.
+- **Segurança**: DPAPI para chaves/tokens, redação em logs, crash reports locais.
+- **Logs**: rotação, máscara de segredos, relatórios de erro.
+- **CI/CD**: testes + build frontend em push/PR; release automático em tags v* (smoke test do .exe).
+- **Testes**: 73+ passando (backend).
 
-## Funcionalidades parciais / MVP
-
-- **IA para cortes**: funcional se provedor/modelo/chave forem configurados; valida JSON e timestamps, mas heurística/qualidade depende do modelo. Sem garantia de viralização.
-- **Renderização**: FFmpeg real com crop central e presets básicos; sem legendas queimadas avançadas, sem tracking facial, sem editor timeline completo.
-- **Fila/jobs**: execução em background via ThreadPoolExecutor; progresso por etapas; cancelamento apenas para jobs em fila (cooperativo em execução pendente).
-- **Importação por URL**: UI aceita campo, mas backend ainda não implementa download/validação completa YouTube/Twitch/Kick (requer yt-dlp/integradores e políticas por plataforma).
-
-## Depende de configuração externa / não concluído
-
-- **Provedores IA**: OpenAI/Gemini/Groq/OpenRouter/Anthropic/Ollama exigem URL/modelo/chave conforme provedor. Teste de conexão disponível; listagem de modelos por provedor ainda não implementada.
-- **Integrações sociais (YouTube/TikTok/Instagram)**: não implementadas. Requer OAuth, credenciais de app, permissões/aprovação de plataforma. Não há simulação de publicação.
-- **Lives**: não implementado (buffer circular, captura, detecção em tempo real).
-- **Editor visual completo**: timeline, split, legendas animadas palavra-por-palavra, enquadramento inteligente, música/fundo/marca d’água.
-- **Agendamentos/publicações/criadores/biblioteca**: placeholders.
-
-## Limitações conhecidas
-
-- Faster-Whisper baixa modelo na primeira execução (pode exigir internet/espaço). Configurar `CLIPFORGE_WHISPER_MODEL` e tamanho conforme máquina.
-- Sem diarização real de falantes (campo existe no schema, não preenchido).
-- Cancelamento de job em execução não interrompe subprocessos FFmpeg/Whisper em andamento.
-- Sem autenticação multiusuário; destinado a uso local.
-- `starlette.testclient` emite DeprecationWarning via dependências (não afeta funcionalidade).
+## Funcionalidades parciais / em evolução
+- **Publicação automática**: YouTube (upload resumável) implementado; TikTok/Instagram/X marcados como não suportados (honesto).
+- **Editor visual**: timeline básica, split, trim; legendas animadas avançadas e marca d'água pendentes.
+- **Lives**: captura e análise implementadas; UI básica.
 
 ## Como iniciar
-
 1. `instalar.bat`
-2. `iniciar.bat`
+2. `iniciar.bat` (ou `python backend/desktop.py`)
 3. Abrir `http://127.0.0.1:8765`
-4. Configurar IA em **Configurações** (para geração de cortes)
-5. Criar projeto em **Novo projeto**, depois **Meus vídeos > Gerar cortes**
 
-## Testes executados
-
-- `pytest tests/test_health_and_settings.py tests/test_projects_upload.py -q` — **4 passed** (1 warning de dependência). Ambiente: Python 3.12.10 venv, FFmpeg presente.
-- `frontend/npm.cmd run build` — **sucesso** (Vite build).
+## Testes
+- `pytest` — 73+ passed
+- `npm run build` — sucesso

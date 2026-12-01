@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.18
+- React Error Boundary para recuperação de crashes de UI.
+- Render em lote de cortes pendentes na página de Cortes.
+- Agendamento de publicação com seletor de data/hora no modal.
+- Atalhos de teclado no Editor (espaço, setas, home).
+- OAuth com atualização automática da lista de contas após autorização.
+- Documentação (STATUS.md) atualizada para o estado atual.
+
 ## 0.3.17
 - Assistente de primeira execução exibido apenas na primeira vez (não a cada atualização).
 - Correção da redação de logs: preserva tipos de argumentos e evita erros de formatação.
