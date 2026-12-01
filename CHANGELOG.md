@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.22
+- Mais testes de frontend (api smoke).
+
 ## 0.3.21
 - Migrações com Alembic (configuração + migração inicial do schema).
 - Alembic adicionado às dependências.
