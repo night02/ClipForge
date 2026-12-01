@@ -47,6 +47,7 @@ export const api = {
   analyzeClipFaces: (id: number) => request<any>(`/api/clips/${id}/face-analysis`),
   getVideoInfo: (id: number) => request<any>(`/api/editor/video/${id}/info`),
   getVideoStreamUrl: (id: number) => `/api/editor/video/${id}`,
+  getMediaLibrary: () => request<{ items: any[]; total: number }>('/api/media/library'),
   splitClip: (id: number, splitAt: number) => request<any>(`/api/editor/clips/${id}/split`, { method: 'POST', body: JSON.stringify({ split_at_sec: splitAt }) }),
   trimClip: (id: number, start: number, end: number) => request<any>(`/api/editor/clips/${id}/trim`, { method: 'POST', body: JSON.stringify({ start_sec: start, end_sec: end }) }),
   getFrameUrl: (clipId: number, timeSec: number) => `/api/editor/clips/${clipId}/frame?time_sec=${timeSec}`,

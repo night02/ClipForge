@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -21,3 +22,42 @@ def get_media_file(path: str):
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(str(p))
+
+
+@router.get("/media/library")
+def list_media_library():
+    """Lista arquivos de mídia armazenados localmente."""
+    base = settings.resolved_storage_dir
+    items = []
+    video_ext = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
+    image_ext = {".jpg", ".jpeg", ".png", ".webp"}
+    audio_ext = {".mp3", ".wav", ".aac", ".m4a"}
+    for p in base.rglob("*"):
+        if not p.is_file():
+            continue
+        try:
+            ensure_within(base, p)
+        except Exception:
+            continue
+        suf = p.suffix.lower()
+        kind = "other"
+        if suf in video_ext:
+            kind = "video"
+        elif suf in image_ext:
+            kind = "image"
+        elif suf in audio_ext:
+            kind = "audio"
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        rel = p.relative_to(base).as_posix()
+        items.append({
+            "path": rel,
+            "size": st.st_size,
+            "modified": st.st_mtime,
+            "kind": kind,
+            "url": f"/api/media/file?path={quote(rel)}",
+        })
+    items.sort(key=lambda x: x["modified"], reverse=True)
+    return {"items": items[:500], "total": len(items)}

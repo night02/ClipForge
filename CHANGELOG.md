@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.13
+- Biblioteca de mídia: listagem visual de arquivos gerados com preview de vídeo/imagem/áudio e filtro por tipo.
+
 ## 0.3.12
 - Presets de estilo: salvar, aplicar e remover combinações reutilizáveis de estilo/aspecto/resolução (backend + UI).
 - Correção: registro da rota de arquivos de mídia (thumbnails) restaurado.

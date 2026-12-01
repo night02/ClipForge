@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import WhatsNew from './WhatsNew'
 import {
-  LayoutDashboard, PlusSquare, Video, Scissors, Film, Radio, Share2, Settings, Activity
+  LayoutDashboard, PlusSquare, Video, Scissors, Film, Radio, Share2, Settings, Activity, FolderOpen
 } from 'lucide-react'
 
 const nav = [
@@ -13,6 +13,7 @@ const nav = [
   { to: '/editor', label: 'Editor', icon: Film },
   { to: '/lives', label: 'Lives', icon: Radio },
   { to: '/publish', label: 'Publicações', icon: Share2 },
+  { to: '/media', label: 'Biblioteca', icon: FolderOpen },
   { to: '/settings', label: 'Configurações', icon: Settings },
 ]
 

@@ -10,6 +10,7 @@ import Editor from './pages/Editor'
 import Lives from './pages/Lives'
 import SocialAccounts from './pages/SocialAccounts'
 import Wizard from './pages/Wizard'
+import MediaLibrary from './pages/MediaLibrary'
 import Toaster from './components/Toaster'
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/editor" element={<Editor />} />
           <Route path="/lives" element={<Lives />} />
           <Route path="/publish" element={<SocialAccounts />} />
+          <Route path="/media" element={<MediaLibrary />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/wizard" element={<Wizard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
