@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.20
+- Undo/redo no Editor (histórico de trim com atalhos de desfazer/refazer).
+
 ## 0.3.19
 - Testes de frontend com Vitest + Testing Library (ErrorBoundary).
 - Novo script `npm test` / `npm run test:watch`.

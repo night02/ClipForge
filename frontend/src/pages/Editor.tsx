@@ -16,6 +16,10 @@ export default function Editor() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [transcript, setTranscript] = useState<any>(null)
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
+  const trimHistoryRef = useRef<{ start: number; end: number }[]>([])
+  const trimHistoryIdxRef = useRef(-1)
   const [transcriptLoading, setTranscriptLoading] = useState(false)
   const [transcriptError, setTranscriptError] = useState<string | null>(null)
   const [transcriptQuery, setTranscriptQuery] = useState('')
@@ -37,6 +41,11 @@ export default function Editor() {
     setTrimEnd(clip.end_sec)
     setCurrentTime(0)
     setMsg(null)
+    // Reset undo/redo history
+    trimHistoryRef.current = [{ start: clip.start_sec, end: clip.end_sec }]
+    trimHistoryIdxRef.current = 0
+    setCanUndo(false)
+    setCanRedo(false)
     setTranscript(null)
     setTranscriptQuery('')
     setTranscriptError(null)
@@ -127,6 +136,44 @@ export default function Editor() {
     } catch (e: any) { setErr(e.message); toast.error(e.message || 'Falha ao dividir corte') }
   }
 
+  function pushTrimHistory(start: number, end: number) {
+    const stack = trimHistoryRef.current
+    const idx = trimHistoryIdxRef.current
+    const base = stack.slice(0, idx + 1)
+    if (base.length > 0) {
+      const last = base[base.length - 1]
+      if (last.start === start && last.end === end) return
+    }
+    base.push({ start, end })
+    trimHistoryRef.current = base
+    trimHistoryIdxRef.current = base.length - 1
+    setCanUndo(base.length > 1)
+    setCanRedo(false)
+  }
+
+  function undoTrim() {
+    const idx = trimHistoryIdxRef.current
+    if (idx <= 0) return
+    const newIdx = idx - 1
+    trimHistoryIdxRef.current = newIdx
+    const v = trimHistoryRef.current[newIdx]
+    setTrimStart(v.start)
+    setTrimEnd(v.end)
+    setCanUndo(newIdx > 0)
+    setCanRedo(true)
+  }
+
+  function redoTrim() {
+    const idx = trimHistoryIdxRef.current
+    if (idx >= trimHistoryRef.current.length - 1) return
+    const newIdx = idx + 1
+    trimHistoryIdxRef.current = newIdx
+    const v = trimHistoryRef.current[newIdx]
+    setTrimStart(v.start)
+    setTrimEnd(v.end)
+    setCanUndo(newIdx > 0)
+    setCanRedo(newIdx < trimHistoryRef.current.length - 1)
+  }
   const clipDuration = selectedClip ? selectedClip.end_sec - selectedClip.start_sec : 0
   const videoDuration = videoInfo?.duration_sec || 0
   const previewSrc = selectedClip
@@ -200,6 +247,8 @@ export default function Editor() {
                 <div className="flex items-center gap-3">
                   <Button variant="ghost" onClick={togglePlay} className="text-xs">{playing ? '⏸ Pausar' : '▶ Play'}</Button>
                   <Button variant="ghost" onClick={() => seekTo(0)} className="text-xs">⏮ Início</Button>
+                  <Button variant="ghost" onClick={undoTrim} disabled={!canUndo} className="text-xs">↶ Desfazer</Button>
+                  <Button variant="ghost" onClick={redoTrim} disabled={!canRedo} className="text-xs">↷ Refazer</Button>
                   <Button variant="ghost" onClick={splitAtPlayhead} className="text-xs">✂ Dividir aqui</Button>
                   <div className="flex-1" />
                   <span className="text-xs text-gray-400">Vídeo: {videoDuration.toFixed(1)}s total</span>
@@ -271,10 +320,10 @@ export default function Editor() {
                 {/* Trim controls */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <Field label="Início (s)">
-                    <Input type="number" step="0.1" min="0" value={trimStart} onChange={e => setTrimStart(Number(e.target.value))} />
+                    <Input type="number" step="0.1" min="0" value={trimStart} onChange={e => { const v = Number(e.target.value); setTrimStart(v); pushTrimHistory(v, trimEnd) }} />
                   </Field>
                   <Field label="Fim (s)">
-                    <Input type="number" step="0.1" min="0" value={trimEnd} onChange={e => setTrimEnd(Number(e.target.value))} />
+                    <Input type="number" step="0.1" min="0" value={trimEnd} onChange={e => { const v = Number(e.target.value); setTrimEnd(v); pushTrimHistory(trimStart, v) }} />
                   </Field>
                   <Field label="Duração">
                     <Input value={`${(trimEnd - trimStart).toFixed(2)}s`} disabled />
@@ -286,10 +335,10 @@ export default function Editor() {
 
                 {/* Quick trim buttons */}
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="ghost" onClick={() => setTrimStart(Math.max(0, trimStart - 0.5))} className="text-xs">-0.5s início</Button>
-                  <Button variant="ghost" onClick={() => setTrimStart(trimStart + 0.5)} className="text-xs">+0.5s início</Button>
-                  <Button variant="ghost" onClick={() => setTrimEnd(Math.max(trimStart + 0.5, trimEnd - 0.5))} className="text-xs">-0.5s fim</Button>
-                  <Button variant="ghost" onClick={() => setTrimEnd(trimEnd + 0.5)} className="text-xs">+0.5s fim</Button>
+                  <Button variant="ghost" onClick={() => { const v = Math.max(0, trimStart - 0.5); setTrimStart(v); pushTrimHistory(v, trimEnd) }} className="text-xs">-0.5s início</Button>
+                  <Button variant="ghost" onClick={() => { const v = trimStart + 0.5; setTrimStart(v); pushTrimHistory(v, trimEnd) }} className="text-xs">+0.5s início</Button>
+                  <Button variant="ghost" onClick={() => { const v = Math.max(trimStart + 0.5, trimEnd - 0.5); setTrimEnd(v); pushTrimHistory(trimStart, v) }} className="text-xs">-0.5s fim</Button>
+                  <Button variant="ghost" onClick={() => { const v = trimEnd + 0.5; setTrimEnd(v); pushTrimHistory(trimStart, v) }} className="text-xs">+0.5s fim</Button>
                 </div>
 
                 {/* Properties */}
