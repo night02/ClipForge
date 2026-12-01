@@ -9,7 +9,6 @@ import Clips from './pages/Clips'
 import Editor from './pages/Editor'
 import Lives from './pages/Lives'
 import SocialAccounts from './pages/SocialAccounts'
-import SimplePage from './pages/SimplePage'
 
 export default function App() {
   return (
@@ -23,9 +22,6 @@ export default function App() {
         <Route path="/editor" element={<Editor />} />
         <Route path="/lives" element={<Lives />} />
         <Route path="/publish" element={<SocialAccounts />} />
-        <Route path="/schedule" element={<SimplePage title="Agendamentos" subtitle="Fila de publicação" body="Agendamento dependerá das integrações de publicação e de um scheduler local persistente." />} />
-        <Route path="/creators" element={<SimplePage title="Criadores" subtitle="Perfis e presets" body="Área para presets por criador/canal (estilo de legenda, formato, prompts) será adicionada após MVP de corte." />} />
-        <Route path="/library" element={<SimplePage title="Biblioteca de mídia" subtitle="Assets reutilizáveis" body="Biblioteca de músicas, fundos, marcas d'água e templates será adicionada com indexação local." />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
