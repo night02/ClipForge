@@ -33,11 +33,8 @@ export default function Dashboard() {
 
   // Primeira execução desta versão: exibe o assistente de configuração
   useEffect(() => {
-    const v = health?.version ? String(health.version) : null
-    if (!v) return
-    const seen = localStorage.getItem('clipforge.wizardVersion')
-    if (seen !== v) setShowWizard(true)
-  }, [health?.version])
+    if (!localStorage.getItem('clipforge.wizardDone')) setShowWizard(true)
+  }, [])
 
   const activeJobs = jobs.filter(j => ['queued', 'running', 'paused'].includes(j.status)).length
   const completedJobs = jobs.filter(j => j.status === 'completed').length

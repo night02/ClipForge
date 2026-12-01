@@ -31,7 +31,7 @@ export default function Wizard({ onClose }: { onClose?: () => void }) {
   }, [])
 
   function close() {
-    localStorage.setItem('clipforge.wizardVersion', version || '0')
+    localStorage.setItem('clipforge.wizardDone', '1')
     onClose?.()
   }
 

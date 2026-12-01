@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.17
+- Assistente de primeira execução exibido apenas na primeira vez (não a cada atualização).
+- Correção da redação de logs: preserva tipos de argumentos e evita erros de formatação.
+
 ## 0.3.16
 - Correção no filtro de redação de logs: não quebra especificadores de formato (%d, %s) ao redigir argumentos.
 
