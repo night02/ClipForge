@@ -46,6 +46,8 @@ def queue_publish(db, clip_id: int, account_id: int, scheduled_at: datetime | No
     account = db.get(SocialAccount, account_id)
     if not account:
         raise ValueError("Conta não encontrada")
+    if scheduled_at is not None and scheduled_at.tzinfo is not None:
+        scheduled_at = scheduled_at.replace(tzinfo=None)
     job = PublishJob(
         clip_id=clip_id,
         account_id=account_id,

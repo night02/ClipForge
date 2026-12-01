@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.15
+- Agendador em background processa publicações com data agendada automaticamente.
+
 ## 0.3.14
 - Fila de publicação: enfileirar clipes para redes sociais, publicar no YouTube via upload resumável, tentar novamente e cancelar.
 - Botão "Publicar" nos cortes renderizados com modal de seleção de conta.

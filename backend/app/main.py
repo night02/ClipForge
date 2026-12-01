@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -63,6 +65,35 @@ async def lifespan(_app: FastAPI):
             logger.info("Recovered %d interrupted batch items", recovered)
     except Exception as e:
         logger.warning("Batch recovery failed: %s", e)
+    # Background scheduler for due publish jobs
+    def _publish_worker():
+        from app.db.session import SessionLocal
+        from app.models.publish_job import PublishJob
+        from app.services import publish_service
+        while True:
+            try:
+                db = SessionLocal()
+                try:
+                    from datetime import datetime
+                    now = datetime.now()
+                    due = db.query(PublishJob).filter(
+                        PublishJob.status == "queued",
+                        PublishJob.scheduled_at.isnot(None),
+                        PublishJob.scheduled_at <= now,
+                    ).all()
+                    for j in due:
+                        try:
+                            publish_service.process_publish(db, j.id)
+                        except Exception as e:
+                            logger.warning("Publish job %s failed: %s", j.id, e)
+                finally:
+                    db.close()
+            except Exception as e:
+                logger.warning("Publish scheduler error: %s", e)
+            time.sleep(60)
+
+    t = threading.Thread(target=_publish_worker, daemon=True, name="publish-scheduler")
+    t.start()
     logger.info("%s starting on %s:%s", settings.app_name, settings.host, settings.port)
     logger.info("Storage: %s", settings.resolved_storage_dir)
     yield
