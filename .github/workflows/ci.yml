@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Backend dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Unit and API tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path database,storage_test | Out-Null
+          $env:PYTHONPATH = "backend"
+          python -m pytest -q
+
+      - name: Frontend build
+        shell: pwsh
+        run: |
+          cd frontend
+          npm ci
+          npm run build

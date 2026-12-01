@@ -29,6 +29,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller==6.11.1
+          python -m pip install static-ffmpeg
+
+      - name: Install FFmpeg (smoke test)
+        shell: pwsh
+        run: |
+          $ff = python -c "from static_ffmpeg import run; print(run.get_or_fetch_platform_executables_else_raise()[0])"
+          Split-Path $ff | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          ffmpeg -version | Select-Object -First 1
+          ffprobe -version | Select-Object -First 1
 
       - name: Build frontend
         shell: pwsh
@@ -68,6 +77,10 @@ jobs:
             --hidden-import faster_whisper `
             --hidden-import ctranslate2 `
             backend/desktop.py
+
+      - name: Smoke test packaged exe (upload -> transcribe -> render)
+        shell: pwsh
+        run: python scripts/e2e_smoke.py dist/ClipForge/ClipForge.exe
 
       - name: Build launcher exe
         shell: pwsh

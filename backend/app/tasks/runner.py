@@ -5,6 +5,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from app.core import cancellation
+from app.core.logging_config import crash_report
 from app.db.session import SessionLocal
 from app.services.pipeline_service import run_generate_clips
 
@@ -30,8 +31,11 @@ def submit_generate_clips(job_id: int, max_workers: int = 1) -> None:
         db = SessionLocal()
         try:
             run_generate_clips(db, job_id)
-        except Exception:
+        except Exception as exc:
             logger.exception("Unhandled error in job %s", job_id)
+            path = crash_report(exc, context=f"job:{job_id}")
+            if path:
+                logger.error("Relatório de erro salvo em %s", path)
         finally:
             db.close()
             cancellation.forget(job_id)

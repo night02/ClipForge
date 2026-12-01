@@ -53,8 +53,33 @@ def mark_completed(db: Session, job_id: int, message: str = "Concluído", result
     return update_job(db, job_id, status="completed", stage="completed", message=message, progress=1.0, finished_at=utcnow(), result=result or {})
 
 
+def friendly_error(error: str) -> str:
+    """Turn a raw exception into a message the user can act on."""
+    text = (error or "").strip()
+    low = text.lower()
+    if "ffmpeg" in low and ("not found" in low or "winerror 2" in low or "no such file" in low):
+        return "FFmpeg não encontrado. Feche e abra o app pelo launcher para reinstalar as dependências."
+    if "429" in low or "rate limit" in low or "too many requests" in low:
+        return "Limite de requisições da IA atingido. Aguarde alguns minutos ou use a análise local."
+    if "401" in low or "403" in low or "unauthorized" in low or "api key" in low or "x-api-key" in low:
+        return "Chave de IA inválida ou sem permissão. Verifique em Configurações → IA."
+    if "silero" in low or "onnx" in low or "vad" in low:
+        return "O filtro de voz do reconhecedor falhou. Atualize o app pelo launcher (a versão atual já tenta sem ele)."
+    if "metadata_errors" in low:
+        return "Incompatibilidade de biblioteca de vídeo. Atualize o app pelo launcher."
+    if "arquivo de vídeo original não encontrado" in low:
+        return "O arquivo de vídeo original não existe mais. Reimporte o vídeo."
+    first = text.splitlines()[0] if text else "Falha desconhecida"
+    return (first[:180] + "…") if len(first) > 180 else first
+
+
 def mark_failed(db: Session, job_id: int, error: str, stage: str = "failed") -> Job | None:
-    return update_job(db, job_id, status="failed", stage=stage, message="Falha", error=error[:4000], finished_at=utcnow())
+    return update_job(
+        db, job_id,
+        status="failed", stage=stage,
+        message=friendly_error(error),
+        error=error[:4000], finished_at=utcnow(),
+    )
 
 
 def mark_canceled(db: Session, job_id: int, message: str = "Cancelado") -> Job | None:

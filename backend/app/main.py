@@ -12,7 +12,9 @@ from app.api import routes_ai, routes_batch, routes_clips, routes_editor, routes
 from app.core.config import settings
 from app.db.session import Base, engine
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+from app.core.logging_config import configure_logging  # noqa: E402
+
+configure_logging()
 logger = logging.getLogger("clipforge")
 
 
