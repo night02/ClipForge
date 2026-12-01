@@ -4,6 +4,7 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+from app.core import cancellation
 from app.db.session import SessionLocal
 from app.services.pipeline_service import run_generate_clips
 
@@ -25,6 +26,7 @@ def submit_generate_clips(job_id: int, max_workers: int = 1) -> None:
     ex = get_executor(max_workers=max_workers)
 
     def _run():
+        cancellation.reset(job_id)
         db = SessionLocal()
         try:
             run_generate_clips(db, job_id)
@@ -32,5 +34,6 @@ def submit_generate_clips(job_id: int, max_workers: int = 1) -> None:
             logger.exception("Unhandled error in job %s", job_id)
         finally:
             db.close()
+            cancellation.forget(job_id)
 
     ex.submit(_run)

@@ -62,8 +62,9 @@ def cancel_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Job not found")
     if job.status in {"completed", "failed", "canceled"}:
         return job
-    # Cooperative cancellation is limited in MVP; mark canceled for queued jobs.
-    if job.status == "queued":
-        job = job_service.mark_canceled(db, job_id)
-        return job
-    raise HTTPException(status_code=409, detail="Cancelamento cooperativo para jobs em execução será expandido; tente novamente quando estiver em fila.")
+    # Signal the worker immediately; pipeline stages and FFmpeg check this flag.
+    from app.core import cancellation
+    cancellation.request(job_id)
+    return job_service.mark_canceled(
+        db, job_id, message="Cancelamento solicitado; interrompendo nas próximas etapas"
+    )

@@ -15,7 +15,9 @@ export default function SocialAccounts() {
   const [err, setErr] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState({ platform: 'youtube', account_name: '', account_id: '', access_token: '' })
+  const [oauthPlatform, setOauthPlatform] = useState('youtube')
+  const [oauthConfig, setOauthConfig] = useState<any>({ client_id: '', client_secret: '', redirect_uri: '' })
+  const [form, setForm] = useState({ platform: 'youtube', account_name: '', account_id: '', access_token: '', refresh_token: '' })
 
   async function load() {
     try {
@@ -27,29 +29,50 @@ export default function SocialAccounts() {
   }
   useEffect(() => { load() }, [])
 
+  useEffect(() => {
+    api.getOAuthConfig(oauthPlatform)
+      .then(c => setOauthConfig({ client_id: c.client_id || '', client_secret: '', redirect_uri: c.redirect_uri || '' }))
+      .catch((e: any) => setErr(e.message))
+  }, [oauthPlatform])
+
   async function addAccount(e: React.FormEvent) {
     e.preventDefault()
     setErr(null); setMsg(null)
     if (!form.account_name.trim()) { setErr('Informe o nome da conta.'); return }
+    if (!form.access_token.trim()) { setErr('Cole um access token ou use o OAuth acima.'); return }
     try {
-      await api.createSocialAccount({
+      const r = await api.createSocialAccount({
         platform: form.platform,
         account_name: form.account_name.trim(),
         account_id: form.account_id || null,
-        access_token: form.access_token || null,
+        access_token: form.access_token.trim(),
+        refresh_token: form.refresh_token.trim() || null,
         scopes: platforms.find(p => p.id === form.platform)?.scopes?.join(',') || null,
       })
-      setMsg('Conta adicionada.')
-      setForm({ platform: form.platform, account_name: '', account_id: '', access_token: '' })
+      setMsg(r.status === 'connected'
+        ? `Conta conectada e validada: ${r.account_name || r.account_id || r.id}.`
+        : `Conta salva, mas a validação falhou: ${r.last_error || 'verifique o token'}.`)
+      setForm({ platform: form.platform, account_name: '', account_id: '', access_token: '', refresh_token: '' })
       setShowForm(false)
       await load()
     } catch (e: any) { setErr(e.message) }
   }
 
   async function testAccount(id: number) {
+    setErr(null); setMsg(null)
     try {
       const r = await api.testSocialAccount(id)
-      setMsg(r.ok ? `Conta OK: ${r.detail}` : `Falha: ${r.detail}`)
+      if (r.ok) setMsg(`Conta OK: ${r.detail}`)
+      else setErr(`Falha: ${r.detail}`)
+      await load()
+    } catch (e: any) { setErr(e.message) }
+  }
+
+  async function refreshAccount(id: number) {
+    setErr(null); setMsg(null)
+    try {
+      const r = await api.refreshSocialAccount(id)
+      setMsg(`Token renovado: ${r.detail}`)
       await load()
     } catch (e: any) { setErr(e.message) }
   }
@@ -60,18 +83,68 @@ export default function SocialAccounts() {
     catch (e: any) { setErr(e.message) }
   }
 
+  async function saveOAuthConfig() {
+    setErr(null); setMsg(null)
+    try {
+      await api.saveOAuthConfig(oauthPlatform, oauthConfig)
+      setMsg(`Credenciais do ${PLATFORM_LABELS[oauthPlatform]} salvas com segurança.`)
+    } catch (e: any) { setErr(e.message) }
+  }
+
+  async function connectOAuth() {
+    setErr(null); setMsg(null)
+    try {
+      const r = await api.getOAuthUrl(oauthPlatform)
+      const win = window.open(r.url, '_blank')
+      if (!win) setMsg('Pop-up bloqueado. Abra este link manualmente: ' + r.url)
+      else setMsg('Janela de autorização aberta. Volte ao ClipForge após autorizar.')
+    } catch (e: any) { setErr(e.message) }
+  }
+
+  const tone = (status: string) => status === 'connected' ? 'ok' : status === 'error' || status === 'expired' ? 'warn' : 'default'
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-white">Contas de redes sociais</h1>
-        <p className="text-gray-400 mt-1">Gerencie múltiplas contas por plataforma. OAuth automático requer registro de app na plataforma.</p>
+        <p className="text-gray-400 mt-1">Conexões reais: o botão “Testar” consulta a API da plataforma. Tokens ficam criptografados neste computador.</p>
       </div>
 
       {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
       {msg && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{msg}</div>}
 
       <Card>
-        <CardHeader title="Plataformas suportadas" subtitle="Conecte várias contas por plataforma" right={<Button onClick={() => setShowForm(!showForm)}>{showForm ? 'Cancelar' : 'Adicionar conta'}</Button>} />
+        <CardHeader title="Conexão automática (OAuth)" subtitle="Configure as credenciais do seu app e autorize com um clique" />
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label="Plataforma">
+              <Select value={oauthPlatform} onChange={e => setOauthPlatform(e.target.value)}>
+                {platforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Redirect URI (use exatamente esta no app da plataforma)">
+              <Input value={oauthConfig.redirect_uri} onChange={e => setOauthConfig({ ...oauthConfig, redirect_uri: e.target.value })} />
+            </Field>
+            <Field label="Client ID / Client key">
+              <Input value={oauthConfig.client_id} onChange={e => setOauthConfig({ ...oauthConfig, client_id: e.target.value })} placeholder="Client ID" />
+            </Field>
+            <Field label="Client Secret">
+              <Input type="password" value={oauthConfig.client_secret} onChange={e => setOauthConfig({ ...oauthConfig, client_secret: e.target.value })} placeholder={oauthConfig.has_client_secret ? '•••••••• (mantido)' : 'Client Secret'} />
+            </Field>
+          </div>
+          <div className="text-xs text-gray-500">
+            Scopes: {platforms.find(p => p.id === oauthPlatform)?.scopes?.join(', ')}
+            {' • '}Documentação: <a className="underline text-blue-300/80" href={platforms.find(p => p.id === oauthPlatform)?.docs} target="_blank">registrar app</a>
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={saveOAuthConfig}>Salvar credenciais</Button>
+            <Button onClick={connectOAuth}>Conectar via OAuth</Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Contas conectadas" subtitle="Múltiplas contas por plataforma" right={<Button onClick={() => setShowForm(!showForm)}>{showForm ? 'Cancelar' : 'Adicionar token manual'}</Button>} />
         <div className="p-4">
           {showForm && (
             <form className="space-y-3 mb-4 p-4 rounded-xl border border-border/60 bg-white/[0.02]" onSubmit={addAccount}>
@@ -84,19 +157,18 @@ export default function SocialAccounts() {
                 <Field label="Nome da conta">
                   <Input value={form.account_name} onChange={e => setForm({ ...form, account_name: e.target.value })} placeholder="Ex: Canal Principal" />
                 </Field>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <Field label="ID da conta (opcional)">
                   <Input value={form.account_id} onChange={e => setForm({ ...form, account_id: e.target.value })} placeholder="ID da plataforma" />
                 </Field>
-                <Field label="Access Token (cole manualmente)">
+                <Field label="Access Token">
                   <Input type="password" value={form.access_token} onChange={e => setForm({ ...form, access_token: e.target.value })} placeholder="Token de acesso" />
                 </Field>
+                <Field label="Refresh Token (opcional)">
+                  <Input type="password" value={form.refresh_token} onChange={e => setForm({ ...form, refresh_token: e.target.value })} placeholder="Para renovação automática" />
+                </Field>
               </div>
-              <div className="text-xs text-gray-500">
-                Para obter tokens, consulte a documentação da plataforma. OAuth automático será adicionado quando credenciais de app estiverem configuradas.
-              </div>
-              <Button type="submit">Salvar conta</Button>
+              <div className="text-xs text-gray-500">O token é validado com uma chamada real à API antes de marcar a conta como conectada.</div>
+              <Button type="submit">Salvar e validar</Button>
             </form>
           )}
 
@@ -109,35 +181,19 @@ export default function SocialAccounts() {
                   <div>
                     <div className="font-medium text-white">{a.account_name} <span className="text-gray-500 text-xs">#{a.id}</span></div>
                     <div className="text-xs text-gray-400">{PLATFORM_LABELS[a.platform] || a.platform} • {a.account_id || 'sem ID'}</div>
-                    {a.scopes && <div className="text-xs text-gray-500 mt-0.5">Scopes: {a.scopes}</div>}
+                    {a.last_error && <div className="text-xs text-red-300 mt-0.5">{a.last_error}</div>}
+                    {a.has_refresh_token && <div className="text-xs text-gray-500 mt-0.5">Renovação automática disponível</div>}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={a.status === 'connected' ? 'ok' : a.status === 'expired' ? 'warn' : 'default'}>{a.status}</Badge>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge tone={tone(a.status)}>{a.status}</Badge>
                     <Button variant="ghost" onClick={() => testAccount(a.id)} className="text-xs">Testar</Button>
+                    {a.has_refresh_token && <Button variant="ghost" onClick={() => refreshAccount(a.id)} className="text-xs">Renovar</Button>}
                     <Button variant="ghost" onClick={() => removeAccount(a.id)} className="text-xs text-red-300">Remover</Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="Configuração de OAuth por plataforma" subtitle="O que falta para automação completa" />
-        <div className="p-4 space-y-3">
-          {platforms.map(p => (
-            <div key={p.id} className="p-3 rounded-xl border border-border/50 bg-white/[0.02]">
-              <div className="font-medium text-white text-sm">{p.name}</div>
-              <div className="text-xs text-gray-400 mt-0.5">Auth: {p.auth_type} • Requer: {p.requires?.join(', ')}</div>
-              <div className="text-xs text-gray-500 mt-0.5">Scopes: {p.scopes?.join(', ')}</div>
-              <div className="text-xs text-blue-300/80 mt-1">Docs: <a href={p.docs} target="_blank" className="underline">{p.docs}</a></div>
-            </div>
-          ))}
-          <p className="text-xs text-gray-500 mt-2">
-            Para ativar OAuth automático: registre um app em cada plataforma, obtenha client_id/secret, configure redirect_uri e implemente o fluxo de autorização. 
-            Até lá, use a entrada manual de tokens acima.
-          </p>
         </div>
       </Card>
     </div>

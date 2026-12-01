@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any, Callable
+
+from app.core.cancellation import JobCanceled
 
 # Patch av.open to ignore metadata_errors kwarg (incompatibility between av 19.0.2 and faster-whisper 1.1.0)
 try:
@@ -40,6 +43,7 @@ def transcribe_video(
     language: str | None = None,
     model_size: str | None = None,
     progress_cb: Callable[[float], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> Transcript:
     existing = get_video_transcript(db, video.id)
     if existing and existing.segments:
@@ -103,6 +107,8 @@ def transcribe_video(
     full_parts: list[str] = []
     total_dur = float(video.duration_sec or 0.0)
     for seg in segments_iter:
+        if cancel_event is not None and cancel_event.is_set():
+            raise JobCanceled("Transcrição cancelada pelo usuário.")
         text = (seg.text or "").strip()
         if not text:
             continue

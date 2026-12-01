@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.cancellation import JobCanceled, get as get_cancel_event
 from app.core.config import settings
 from app.models.clip import Clip
 from app.models.transcript import Transcript
@@ -21,13 +23,40 @@ class ClipRenderError(RuntimeError):
     pass
 
 
-def _run(cmd: list[str], timeout: int = 600, cwd: str | None = None) -> None:
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
+def _run(cmd: list[str], timeout: int = 600, cwd: str | None = None, job_id: int | None = None) -> None:
+    event = get_cancel_event(job_id) if job_id is not None else None
+    p = subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd
+    )
+    stop = threading.Event()
+
+    def _watch_cancel() -> None:
+        while not stop.wait(0.25):
+            if event is not None and event.is_set():
+                p.terminate()
+                return
+
+    watcher = None
+    if event is not None:
+        watcher = threading.Thread(target=_watch_cancel, name="clipforge-ffmpeg-cancel", daemon=True)
+        watcher.start()
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out, err = p.communicate()
+        raise ClipRenderError("Timeout ao renderizar o vídeo.") from None
+    finally:
+        stop.set()
+        if watcher is not None:
+            watcher.join(timeout=1)
+    if event is not None and event.is_set():
+        raise JobCanceled("Renderização cancelada pelo usuário.")
     if p.returncode != 0:
-        raise ClipRenderError((p.stderr or p.stdout or "ffmpeg failed")[-2000:])
+        raise ClipRenderError((err or out or "ffmpeg failed")[-2000:])
 
 
-def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: str = "1080p", subtitle_style: str = "classic", enable_face_tracking: bool = False) -> Clip:
+def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: str = "1080p", subtitle_style: str = "classic", enable_face_tracking: bool = False, job_id: int | None = None) -> Clip:
     video = db.get(VideoAsset, clip.video_id) if clip.video_id else None
     if not video:
         raise ClipRenderError("Vídeo do corte não encontrado.")
@@ -100,7 +129,7 @@ def render_clip(db: Session, clip: Clip, *, aspect: str = "9:16", resolution: st
         "-movflags", "+faststart",
         str(out_path),
     ]
-    _run(cmd, timeout=900, cwd=ffmpeg_cwd)
+    _run(cmd, timeout=900, cwd=ffmpeg_cwd, job_id=job_id)
 
     # Clean up temp ASS file
     if ass_path is not None:
